@@ -3,7 +3,21 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/assets/site/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <script>
+        // Metro interface (js/metro-app.js) unless this visitor chose the standard site.
+        // ?ui=metro or ?ui=standard overrides the saved choice.
+        // Browsers from before 2021 (no aspect-ratio) always get the standard site.
+        (function () {
+            var choice = new URLSearchParams(location.search).get('ui');
+            try { choice = choice || localStorage.getItem('interface'); } catch (e) { }
+            if (choice !== 'standard' && window.CSS && CSS.supports('aspect-ratio', '1')) document.documentElement.classList.add('metro-ui');
+        })();
+    </script>
     <title>wpdb - Windows Phone Database</title>
     <meta name="title" content="wpdb - Legacy Windows Phone Firmware Archive">
     <meta name="description"
@@ -25,9 +39,11 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="js/tailwind.config.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/metro.css">
+    <link rel="stylesheet" href="css/metro-app.css">
     <style>
         :root {
-            --metro-motion: cubic-bezier(0.2, 0.9, 0.2, 1);
+            --metro-motion: cubic-bezier(0.1, 0.9, 0.2, 1);
         }
 
         ::-webkit-scrollbar {
@@ -129,12 +145,6 @@
             font-family: "Segoe UI Semilight", sans-serif;
         }
 
-        .tile-pressed {
-            transform: scale(0.985) translateY(1px) !important;
-            filter: brightness(0.98);
-            transition: transform 0.26s var(--metro-motion), filter 0.26s var(--metro-motion);
-        }
-
         @media (prefers-reduced-motion: reduce) {
 
             *,
@@ -170,6 +180,8 @@
                 class="hover:text-wp-blue transition-colors duration-200 ease-metro">tools</button>
             <button onclick="toggleModal('aboutModal')"
                 class="hover:text-wp-blue transition-colors duration-200 ease-metro">about</button>
+            <button onclick="switchInterface('metro')"
+                class="hover:text-wp-blue transition-colors duration-200 ease-metro">metro ui</button>
         </div>
         <div class="flex md:hidden items-center gap-2">
             <a href="guides.html" class="p-2 text-gray-300 hover:text-white transition-colors" title="Guides">
@@ -183,14 +195,18 @@
                 title="About">
                 <i class="fa-solid fa-circle-info"></i>
             </button>
+            <button onclick="switchInterface('metro')" class="p-2 text-gray-300 hover:text-white transition-colors"
+                title="Metro UI">
+                <i class="fa-brands fa-windows"></i>
+            </button>
         </div>
     </header>
-    <div class="flex flex-1 overflow-hidden relative">
+    <div data-metro-page class="flex flex-1 overflow-hidden relative bg-white">
         <div id="mobile-overlay" onclick="toggleMobileSidebar()"
             class="fixed inset-0 bg-black/50 z-30 hidden md:hidden transition-opacity duration-300 ease-metro opacity-0">
         </div>
         <aside id="main-sidebar"
-            class="fixed inset-y-0 left-0 z-40 w-full md:w-72 bg-[#f5f5f5] border-r border-gray-200 flex flex-col transform -translate-x-full md:translate-x-0 md:relative md:flex shrink-0 transition-transform duration-500 ease-metro shadow-2xl md:shadow-none pt-14 md:pt-0">
+            class="fixed inset-y-0 left-0 z-40 w-full md:w-72 bg-[#f5f5f5] border-r border-gray-200 flex flex-col transform -translate-x-full md:translate-x-0 md:relative md:flex shrink-0 transition-transform duration-[550ms] ease-metro shadow-2xl md:shadow-none pt-14 md:pt-0">
             <div class="md:hidden flex justify-between items-center px-4 pt-4 pb-2">
                 <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Collection</span>
                 <button onclick="toggleMobileSidebar()"
@@ -205,28 +221,28 @@
             </div>
             <div id="deviceSidebar" class="flex-1 overflow-y-auto p-3 space-y-4"></div>
         </aside>
-        <main id="mainContent" class="flex-1 bg-white overflow-y-auto relative p-0 w-full">
-            <div id="homeView" class="w-full min-h-full flex flex-col">
+        <main id="mainContent" class="flex-1 bg-white overflow-y-auto overflow-x-hidden relative p-0 w-full">
+            <div class="metro-dots" role="progressbar" aria-label="Loading"><i></i><i></i><i></i><i></i><i></i></div>
+            <div id="homeView" class="metro-wait w-full min-h-full flex flex-col">
                 <div class="p-6 md:p-10 pb-0">
-                    <div class="mb-6 md:mb-10 border-b border-gray-200 pb-5 animate-content-slide">
+                    <div id="homeHeader" class="mb-6 md:mb-10 border-b border-gray-200 pb-5">
                         <h1 class="text-4xl md:text-6xl text-black mb-1">welcome to wpdb</h1>
                         <p class="text-base md:text-xl text-wp-blue mt-3">select a device to start</p>
                     </div>
 
                     <div id="brandFilter"
-                        class="metro-strip-scroll flex gap-6 md:gap-8 mb-6 border-b border-gray-100 overflow-x-auto animate-content-slide opacity-0"
-                        style="animation-delay: 50ms; animation-fill-mode: forwards;"></div>
+                        class="metro-strip-scroll flex gap-6 md:gap-8 mb-6 border-b border-gray-100 overflow-x-auto"></div>
                     <div id="homeGrid"
                         class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-10"></div>
                 </div>
             </div>
-            <div id="deviceView" class="absolute inset-0 bg-white hidden flex flex-col overflow-y-auto w-full"></div>
+            <div id="deviceView" class="absolute inset-0 bg-white hidden flex flex-col overflow-y-auto overflow-x-hidden w-full"></div>
         </main>
     </div>
     <div id="toolsModal"
         class="fixed inset-0 z-50 hidden bg-black/50 opacity-0 transition-opacity duration-300 ease-metro"
         onclick="toggleModal('toolsModal')">
-        <div class="absolute right-0 top-0 h-full w-full md:w-96 bg-white shadow-2xl transform transition-transform duration-500 ease-metro translate-x-full flex flex-col"
+        <div class="absolute right-0 top-0 h-full w-full md:w-96 bg-white shadow-2xl transform transition-transform duration-[550ms] ease-metro translate-x-full flex flex-col"
             onclick="event.stopPropagation()">
             <div class="h-1 bg-wp-blue shrink-0"></div>
             <div class="p-8 flex-1 overflow-y-auto">
@@ -279,7 +295,7 @@
     <div id="aboutModal"
         class="fixed inset-0 z-50 hidden bg-black/50 opacity-0 transition-opacity duration-300 ease-metro"
         onclick="toggleModal('aboutModal')">
-        <div class="absolute right-0 top-0 h-full w-full md:w-96 bg-white shadow-2xl transform transition-transform duration-500 ease-metro translate-x-full flex flex-col"
+        <div class="absolute right-0 top-0 h-full w-full md:w-96 bg-white shadow-2xl transform transition-transform duration-[550ms] ease-metro translate-x-full flex flex-col"
             onclick="event.stopPropagation()">
             <div class="h-1 bg-wp-blue shrink-0"></div>
             <div class="p-8 flex-1 overflow-y-auto">
@@ -303,8 +319,8 @@
             </div>
         </div>
     </div>
-    <div id="toast"
-        class="fixed bottom-4 md:top-20 right-4 md:right-6 bg-black text-white px-5 py-3.5 shadow-2xl z-50 hidden flex items-center gap-3 max-w-[90vw]">
+    <div id="toast" role="status"
+        class="fixed bottom-4 md:bottom-auto md:top-20 right-4 md:right-6 bg-black text-white px-5 py-3.5 shadow-2xl z-50 hidden flex items-center gap-3 max-w-[90vw]">
         <div class="w-5 h-5 bg-wp-blue flex items-center justify-center shrink-0">
             <i class="fa-solid fa-check text-white text-[10px]"></i>
         </div>
@@ -313,7 +329,10 @@
             <p class="text-[11px] text-gray-400 mt-0.5">Link is ready to paste</p>
         </div>
     </div>
+    <script src="js/shared.js"></script>
+    <script src="js/metro.js"></script>
     <script src="js/app.js"></script>
+    <script src="js/metro-app.js"></script>
 </body>
 
 </html>

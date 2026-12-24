@@ -1,0 +1,143 @@
+/* Metro motion: static styles. Timings and choreography live in js/metro.js. */
+
+/* Content waiting for its entrance, so it never shows and then jumps. */
+.metro-wait {
+    visibility: hidden;
+}
+
+/* Tiles */
+.metro-tile {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    cursor: pointer;
+    perspective: 999px;
+}
+
+.metro-tile-inner {
+    position: absolute;
+    inset: 0;
+}
+
+.metro-tile-front,
+.metro-tile-back {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* At rest a tile is one flat face. Keeping both faces in 3D all the time gave the
+   browser hundreds of layers to manage. */
+.metro-tile-inner:not(.is-flipped, .is-flipping, .is-sliding) .metro-tile-back,
+.metro-tile-inner.is-flipped:not(.is-flipping, .is-sliding) .metro-tile-front {
+    display: none;
+}
+
+.metro-tile-inner.is-sliding {
+    overflow: hidden;
+}
+
+.metro-tile-inner.is-flipping {
+    transform-style: preserve-3d;
+}
+
+.is-flipping .metro-tile-front,
+.is-flipping .metro-tile-back {
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+}
+
+.is-flipping .metro-tile-back {
+    transform: rotateX(180deg);
+}
+
+/* Windows 8 tiles highlight with a frame on hover; they do not move. */
+@media (hover: hover) {
+    .metro-tile:hover {
+        outline: 3px solid rgba(0, 0, 0, 0.2);
+    }
+}
+
+/* Tilt on press */
+[data-tilt] {
+    position: relative;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+/* A pressed element shrinks away from the pointer. Pad its hit area so a click
+   near the edge still lands on it. */
+[data-tilt].is-tilting::after {
+    content: "";
+    position: absolute;
+    inset: -16px;
+}
+
+/* Indeterminate progress: five dots that rush in, drift, then rush out */
+.metro-dots {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    overflow: hidden;
+    z-index: 40;
+    pointer-events: none;
+}
+
+.metro-dots i {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    animation: metro-dot 4.4s infinite;
+}
+
+.metro-dots i::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 4px;
+    height: 4px;
+    background: #2d89ef;
+}
+
+/* The first dot waits 300ms so fast loads show nothing. */
+.metro-dots i:nth-child(1) { animation-delay: 0.3s; }
+.metro-dots i:nth-child(2) { animation-delay: 0.5s; }
+.metro-dots i:nth-child(3) { animation-delay: 0.7s; }
+.metro-dots i:nth-child(4) { animation-delay: 0.9s; }
+.metro-dots i:nth-child(5) { animation-delay: 1.1s; }
+
+@keyframes metro-dot {
+    0% {
+        opacity: 1;
+        transform: translateX(0);
+        animation-timing-function: cubic-bezier(0.225, 0.325, 0.75, 0.95);
+    }
+
+    11.4% {
+        opacity: 1;
+        transform: translateX(33.3%);
+        animation-timing-function: linear;
+    }
+
+    45.5% {
+        opacity: 1;
+        transform: translateX(66.6%);
+        animation-timing-function: cubic-bezier(0.25, 0.05, 0.775, 0.675);
+    }
+
+    56.8% {
+        opacity: 1;
+        transform: translateX(100%);
+    }
+
+    56.9%,
+    100% {
+        opacity: 0;
+        transform: translateX(100%);
+    }
+}

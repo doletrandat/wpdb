@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3200 1200" preserveAspectRatio="xMidYMid slice" fill="none">
+  <g stroke="#2d89ef">
+    <g stroke-opacity=".13" stroke-width="150"><circle cx="420" cy="1080" r="430"/><circle cx="1760" cy="60" r="520"/><circle cx="2860" cy="1040" r="470"/></g>
+    <g stroke-opacity=".09" stroke-width="70"><circle cx="420" cy="1080" r="640"/><circle cx="1760" cy="60" r="720"/><circle cx="2860" cy="1040" r="690"/></g>
+    <g stroke-opacity=".16" stroke-width="26"><circle cx="420" cy="1080" r="280"/><circle cx="1760" cy="60" r="370"/><circle cx="2860" cy="1040" r="310"/><circle cx="1130" cy="760" r="150"/><circle cx="2330" cy="640" r="190"/></g>
+  </g>
+  <g fill="#2d89ef" fill-opacity=".08"><circle cx="1130" cy="760" r="90"/><circle cx="2330" cy="640" r="120"/><circle cx="420" cy="1080" r="170"/></g>
+</svg>
