@@ -8,26 +8,28 @@
     font-display: block;
 }
 
-/* Selawik is Microsoft's open replacement for Segoe UI (SIL OFL 1.1). */
+/* Selawik is Microsoft's open replacement for Segoe UI (SIL OFL 1.1), for devices without it.
+   Segoe comes first in the font stacks instead of as local() here, which browsers match
+   differently. */
 @font-face {
     font-family: "Selawik";
     font-weight: 300;
     font-display: swap;
-    src: local("Segoe WP Light"), local("Segoe UI Light"), url("https://cdn.jsdelivr.net/npm/@fontsource/selawik@5.2.1/files/selawik-latin-300-normal.woff2") format("woff2");
+    src: url("https://cdn.jsdelivr.net/npm/@fontsource/selawik@5.2.1/files/selawik-latin-300-normal.woff2") format("woff2");
 }
 
 @font-face {
     font-family: "Selawik";
     font-weight: 400;
     font-display: swap;
-    src: local("Segoe WP"), local("Segoe UI"), url("https://cdn.jsdelivr.net/npm/@fontsource/selawik@5.2.1/files/selawik-latin-400-normal.woff2") format("woff2");
+    src: url("https://cdn.jsdelivr.net/npm/@fontsource/selawik@5.2.1/files/selawik-latin-400-normal.woff2") format("woff2");
 }
 
 @font-face {
     font-family: "Selawik";
     font-weight: 600;
     font-display: swap;
-    src: local("Segoe WP Semibold"), local("Segoe UI Semibold"), url("https://cdn.jsdelivr.net/npm/@fontsource/selawik@5.2.1/files/selawik-latin-600-normal.woff2") format("woff2");
+    src: url("https://cdn.jsdelivr.net/npm/@fontsource/selawik@5.2.1/files/selawik-latin-600-normal.woff2") format("woff2");
 }
 
 /* Windows Phone sets titles and lists in Semilight. This file is from Microsoft's Winstrap. */
@@ -35,7 +37,20 @@
     font-family: "Selawik";
     font-weight: 350;
     font-display: swap;
-    src: local("Segoe WP SemiLight"), local("Segoe UI Semilight"), url("https://cdn.jsdelivr.net/npm/winstrap@0.5.12/dist/fonts/selawksl.ttf") format("truetype");
+    src: url("https://cdn.jsdelivr.net/npm/winstrap@0.5.12/dist/fonts/selawksl.ttf") format("truetype");
+}
+
+/* The standard site asks for these two by name, as it does for Segoe UI Light and Semilight. */
+@font-face {
+    font-family: "Selawik Light";
+    font-display: swap;
+    src: url("https://cdn.jsdelivr.net/npm/@fontsource/selawik@5.2.1/files/selawik-latin-300-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Selawik Semilight";
+    font-display: swap;
+    src: url("https://cdn.jsdelivr.net/npm/winstrap@0.5.12/dist/fonts/selawksl.ttf") format("truetype");
 }
 
 /* The phone's dark and light themes. Sizes on phones are WinJS's own for Windows Phone 8.1
@@ -90,7 +105,7 @@ html.metro-ui body > :not(#metro) {
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
     background: var(--bg);
     color: var(--fg);
-    font: 400 17px/1.35 "Selawik", "Segoe UI", sans-serif;
+    font: 400 17px/1.35 "Segoe WP", "Segoe UI", "Selawik", sans-serif;
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
     -webkit-text-size-adjust: 100%;
@@ -770,7 +785,7 @@ html.metro-ui body > :not(#metro) {
     background: #bfbfbf;
     background-clip: border-box;
     color: #000;
-    font: 400 19px/1.2 "Selawik", "Segoe UI", sans-serif;
+    font: 400 19px/1.2 "Segoe WP", "Segoe UI", "Selawik", sans-serif;
     -webkit-appearance: none;
     appearance: none;
 }
@@ -946,6 +961,11 @@ html.metro-ui body > :not(#metro) {
     inset: 0;
     z-index: 25;
     overflow: hidden;
+}
+
+/* The turning copy of the tile sits under the cursor and would keep its hover outline */
+#metro .mu-splash > .mu-tile {
+    pointer-events: none;
 }
 
 #metro .mu-window {

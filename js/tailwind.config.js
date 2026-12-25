@@ -5,9 +5,9 @@ tailwind.config = {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['"Segoe UI"', '"Helvetica Neue"', 'sans-serif'],
-                light: ['"Segoe UI Light"', '"Segoe UI"', 'sans-serif'],
-                semilight: ['"Segoe UI Semilight"', '"Segoe UI"', 'sans-serif'],
+                sans: ['"Segoe UI"', '"Selawik"', '"Helvetica Neue"', 'sans-serif'],
+                light: ['"Segoe UI Light"', '"Segoe UI"', '"Selawik Light"', 'sans-serif'],
+                semilight: ['"Segoe UI Semilight"', '"Segoe UI"', '"Selawik Semilight"', 'sans-serif'],
                 mono: ['"Consolas"', '"Monaco"', 'monospace'],
             },
             colors: {
