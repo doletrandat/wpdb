@@ -62,6 +62,8 @@
         return `cubic-bezier(0.17, ${(0.17 * slope).toFixed(3)}, 0.3, 1)`;
     }
 
+    const isHidden = element => !!element.closest('.mu-item:not(.on), .mu-page.away');
+
     const settled = animation => animation.finished.catch(() => { });
 
     // The tap that ends a drag or a hold must not open what is under the finger.
@@ -145,7 +147,7 @@
         }
 
         function reveal(byMouse) {
-            if (!isWide() || range() <= 1 || getComputedStyle(scroller).visibility === 'hidden') return;
+            if (!isWide() || range() <= 1 || isHidden(scroller)) return;
             if (byMouse !== undefined) scrollbar.classList.toggle('thin', !byMouse);
             place();
             scrollbar.classList.add('on');
@@ -193,6 +195,12 @@
         thumb.addEventListener('pointercancel', release);
     }
 
+    // Windows Phone's own numbers, from Microsoft's patent on it (US 2011/0202834, "Visual
+    // motion feedback for user interface", second boundary model and its default values).
+    // They count in the pixels of a 480 wide phone, 4/3 of ours.
+    const PX = 4 / 3;
+    const SPRING = { friction: 0.4, factor: 48, power: 0.75, damper: 0.09, limit: 300, reach: 1200 };
+
     // Lists squash against the far edge when pulled past their end, and give a little
     // when a flick runs into it. Also draws the thin scroll indicator.
     function makeElastic(scroller) {
@@ -209,17 +217,32 @@
 
         // side: 1 = pulled down at the top, -1 = pulled up at the bottom
         function squash(side, amount) {
-            const origin = side > 0
-                ? scroller.scrollTop + scroller.clientHeight
-                : scroller.scrollTop - content.offsetTop;
-            content.style.transformOrigin = `50% ${origin}px`;
-            return `scaleY(${1 - amount})`;
+            const reach = area() / PX;
+            const edge = side > 0 ? scroller.scrollTop + reach : scroller.scrollTop + scroller.clientHeight - reach;
+            content.style.transformOrigin = `50% ${edge - content.offsetTop}px`;
+            return `scaleY(${1 - Math.min(SPRING.limit, amount) / area()})`;
+        }
+        const area = () => scroller.clientHeight * PX + SPRING.reach;
+
+        // Plays the spring from `past` the edge with `speed`, both in phone pixels, until it is flat.
+        function spring(side, past, speed) {
+            const frames = [{ transform: squash(side, past) }];
+            const step = 0.016;
+            while (past > 0 && frames.length < 120) {
+                const reached = past + speed * step;
+                const force = SPRING.factor * reached ** SPRING.power;
+                past = Math.max(0, reached - force * (1 - SPRING.damper) * step);
+                speed = Math.max(0, speed * SPRING.friction ** step - force * SPRING.damper - Math.max(0, past - SPRING.limit) / step);
+                past = Math.min(SPRING.limit, past);
+                frames.push({ transform: squash(side, past) });
+            }
+            content.animate(frames, { duration: reduced() ? 0 : (frames.length - 1) * step * 1000 });
         }
 
         function relax() {
-            const from = content.style.transform;
+            if (!content.style.transform) return;
             content.style.transform = '';
-            if (from) content.animate([{ transform: from }, { transform: 'scaleY(1)' }], { duration: reduced() ? 0 : 350, easing: EASE_OUT });
+            if (touch.past) spring(touch.side, touch.past, 0);
         }
 
         scroller.addEventListener('touchstart', event => {
@@ -264,7 +287,8 @@
                 touch.side = 0;
                 return;
             }
-            content.style.transform = squash(touch.side, 0.14 * (1 - Math.exp(-pull / 260)));
+            touch.past = Math.min(SPRING.limit, pull * PX);
+            content.style.transform = squash(touch.side, touch.past);
         }, { passive: false });
 
         const end = () => {
@@ -284,14 +308,8 @@
             const hit = flung && now - last.time < 100 && (atTop() ? 1 : atBottom() ? -1 : 0);
             if (hit && !reduced()) {
                 flung = false;
-                const amount = Math.min(0.06, Math.max(Math.abs(speed), Math.abs(last.speed)) * 0.02);
-                if (amount > 0.006) {
-                    content.animate([
-                        { transform: 'scaleY(1)', easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)' },
-                        { transform: squash(hit, amount), offset: 0.3, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' },
-                        { transform: 'scaleY(1)' }
-                    ], { duration: 420 });
-                }
+                const arrived = Math.max(Math.abs(speed), Math.abs(last.speed)) * PX * 1000;
+                if (arrived > 60) spring(hit, 1, Math.min(20000, arrived));
             }
             last = { top, time: now, speed };
 
@@ -462,14 +480,19 @@
         clearTimeout(toastTimer);
         toast.innerHTML = `${icon('accept')}<b>${title}</b><span>${text}</span>`;
         toast.hidden = false;
-        animate(toast, [{ transform: 'translateY(-100%)' }, { transform: 'none' }], { duration: 350, easing: EASE_OUT });
+        toast.getAnimations().forEach(animation => animation.cancel());
+        // Windows 8 brings toasts in from the right edge, Windows Phone from the top.
+        if (isWide()) animate(toast, [{ transform: 'translateX(100%)' }, { transform: 'none' }], { duration: 367, easing: 'cubic-bezier(0.1, 0.9, 0.2, 1)' });
+        else animate(toast, [{ transform: 'translateY(-100%)' }, { transform: 'none' }], { duration: 350, easing: EASE_OUT });
         toastTimer = setTimeout(hideToast, 3000);
     }
 
     async function hideToast() {
         clearTimeout(toastTimer);
         const timer = toastTimer;
-        await settled(animate(toast, [{ transform: 'none' }, { transform: 'translateY(-100%)' }], { duration: 250, easing: EASE_IN }));
+        await settled(isWide()
+            ? animate(toast, [{ opacity: 1 }, { opacity: 0 }], { duration: 167 })
+            : animate(toast, [{ transform: 'none' }, { transform: 'translateY(-100%)' }], { duration: 250, easing: EASE_IN }));
         if (timer === toastTimer) toast.hidden = true;
     }
     toast.addEventListener('click', hideToast);
@@ -512,9 +535,9 @@
     async function copy(text) {
         try {
             await navigator.clipboard.writeText(text);
-            showToast('copied', 'Link is ready to paste');
+            showToast('Copied', 'Link is ready to paste');
         } catch {
-            showToast("couldn't copy", 'Your browser blocked the clipboard');
+            showToast("Couldn't copy", 'Your browser blocked the clipboard');
         }
     }
 
@@ -587,10 +610,10 @@
         const trackPosition = () => new DOMMatrix(getComputedStyle(track).transform).m41;
 
         // The two panels travel side by side as one surface, picking up where the finger
-        // let go. Each line of the new panel trails the one above it (SlideInEffect).
+        // let go. SlideInEffect's trailing text lines are left out: they look like lag.
         async function move(steps, dragged = 0, speed = 0) {
             if (isWide()) return moveWide(steps);
-            const duration = 350; // WinJS slideLeftIn, and when SlideInEffect starts to catch up
+            const duration = 350; // WinJS slideLeftIn
             const width = body.clientWidth;
             const direction = Math.sign(steps);
             const trackX = trackPosition();
@@ -609,7 +632,6 @@
             headers.classList.add('moving');
             all.forEach(b => b.classList.toggle('on', b === target));
 
-            const arriving = lines().filter(Metro.inView);
             const easing = dragged ? glide(speed, Math.abs(direction * width + dragged), duration) : 'cubic-bezier(0.17, 0.79, 0.215, 1.0025)';
             const slide = (element, start, end) => animate(element, [
                 { transform: `translateX(${start}px)` },
@@ -620,37 +642,15 @@
                 { transform: `translateX(${trackX}px)` },
                 { transform: `translateX(${offsetOf(target)}px)` }
             ], dragged ? { duration, easing } : { duration: 250, easing: 'ease-out' });
-            // SlideInEffect: the second and later text lines of each item wait 50px further
-            // out per line, then catch up. Offsets are its 350, 420 and 1050ms key times.
-            // After a swipe the lines are already on screen, so they drift out first.
-            const trailing = arriving.flatMap(line => [...line.querySelectorAll('.mu-large, .mu-subtle, dt, dd, p')].slice(1).map((text, i) => {
-                const away = direction * Math.min(i + 1, 3) * 50;
-                return animate(text, [
-                    { transform: `translateX(${dragged ? 0 : away}px)` },
-                    { transform: `translateX(${away}px)`, offset: 350 / 1050 },
-                    { transform: `translateX(${away * 0.9}px)`, offset: 420 / 1050, easing: 'cubic-bezier(0.182, 0.903, 0.423, 0.983)' },
-                    { transform: 'translateX(0px)' }
-                ], { duration: 1050 });
-            }));
-            const slides = [
+            moving = [
                 strip,
                 slide(from, dragged, -direction * width),
                 slide(to, dragged + direction * width, 0)
             ];
-            moving = [...slides, ...trailing];
             onChange?.(index);
 
-            await Promise.all(slides.map(settled));
-            if (mine !== run) return;
-            // Ready for the next swipe while the last lines still catch up.
-            slides.forEach(animation => animation.cancel());
-            moving = trailing;
-            showPanel();
-            layoutHeaders();
-            await Promise.all(trailing.map(settled));
-            if (mine !== run) return;
-            trailing.forEach(animation => animation.cancel());
-            moving = [];
+            await Promise.all(moving.map(settled));
+            if (mine === run) settle();
         }
 
         // Windows 8 swaps content in place with enterPage. Only a page that uncovers the Start
@@ -797,13 +797,16 @@
                 index = i;
                 panels.forEach(panel => panel.classList.toggle('on', panel === from || panel === panels[i]));
                 onChange?.(i);
-                const options = { duration: 550, easing: 'cubic-bezier(0.1, 0.9, 0.2, 1)' };
+                // Three switches in a recording of Windows 8.1 match entry 78 of its animation table.
+                const options = { duration: 350, easing: 'cubic-bezier(0.11, 0.5, 0.24, 0.96)' };
                 const leave = [{ transform: 'translateY(0px)' }, { transform: `translateY(${-direction * height}px)` }];
                 const arrive = [{ transform: `translateY(${direction * height}px)` }, { transform: 'translateY(0px)' }];
                 moving = [
                     animate(from, leave, options),
                     animate(ghost, leave, options),
-                    ...[panels[i], heading, ...(i === 0 ? [corner] : [])].map(part => animate(part, arrive, options))
+                    ...[panels[i], heading, ...(i === 0 ? [corner] : [])].map(part => animate(part, arrive, options)),
+                    // The arrow belongs to the page that has arrived.
+                    animate(element.querySelector('.mu-arrow'), [{ opacity: 0 }, { opacity: 1 }], { duration: 140, delay: reduced() ? 0 : 210 })
                 ];
                 await Promise.all(moving.map(settled));
                 ghost.remove();
@@ -833,15 +836,33 @@
         return colors.get(device.codename);
     }
 
+    // Windows 8 shades each tile between two neighbouring colours and fills icons with the
+    // first. Windows Phone tiles are one flat colour. These are the eight pairs Windows 8 came
+    // with; lime is not one of them, so those tiles take the purple.
+    const SHADES = {
+        '#2d89ef': ['#2672ec', '#2e8def'],
+        '#00aba9': ['#008299', '#00a0b1'],
+        '#2b5797': ['#094ab2', '#0a5bc4'],
+        '#b91d47': ['#ac193d', '#bf1e4b'],
+        '#99b433': ['#8c0095', '#a700ae'],
+        '#da532c': ['#d24726', '#dc572e'],
+        '#603cba': ['#5133ab', '#643ebf'],
+        '#00a300': ['#008a00', '#00a600']
+    };
+    const tint = color => {
+        const [from, to] = SHADES[color] || [color, color];
+        return `--flat:${color};--from:${from};--to:${to}`;
+    };
+
     const phoneRow = ({ device }) => `
         <a class="mu-row line" data-tilt draggable="false" href="${attr(urlOf({ name: 'device', id: device.codename }))}" data-device="${attr(device.codename)}">
-            <span class="mu-thumb" style="background:${colorOf(device)}"><img ${thumbAttributes(device.image)} loading="lazy" alt="" draggable="false"></span>
+            <span class="mu-thumb" style="${tint(colorOf(device))}"><img ${thumbAttributes(device.image)} loading="lazy" alt="" draggable="false"></span>
             <span class="mu-row-text"><span class="mu-large">${device.name}</span><span class="mu-subtle">${device.codename}</span></span>
         </a>`;
 
     // `art` is the tile picture of the wide layout; phones show a plain list
     const linkRow = (title, text, data, art, color) => `
-        <a class="mu-row mu-card line" data-tilt ${data} style="--card:${color}">
+        <a class="mu-row mu-card line" data-tilt ${data} style="${tint(color)}">
             <span class="mu-card-art" aria-hidden="true">${art}</span>
             <span class="mu-row-text"><span class="mu-large mu-wrap">${title}</span><span class="mu-subtle mu-wrap">${text}</span></span>
         </a>`;
@@ -868,12 +889,12 @@
             return `
                 <a class="metro-tile mu-tile line ${SIZES[number % SIZES.length]} w-${size}${look}" data-tilt draggable="false" href="${attr(urlOf({ name: 'device', id: device.codename }))}" data-device="${attr(device.codename)}" aria-label="${attr(device.name)}" title="${attr(device.name)}">
                     <span class="metro-tile-inner">
-                        <span class="metro-tile-front" style="background:${colorOf(device)}">
+                        <span class="metro-tile-front" style="${tint(colorOf(device))}">
                             <img ${thumbAttributes(device.image)} loading="lazy" alt="" draggable="false">
                             <span class="mu-tile-title">${device.name}<small>${systemNames(device)[0] || ''}</small></span>
                             <span class="mu-tile-name">${device.name}</span>
                         </span>
-                        <span class="metro-tile-back" style="background:${colorOf(device)}" aria-hidden="true">
+                        <span class="metro-tile-back" style="${tint(colorOf(device))}" aria-hidden="true">
                             ${tileInfo(device)}
                             <span class="mu-tile-name">${device.name}</span>
                         </span>
@@ -885,15 +906,15 @@
         function tileInfo(device) {
             const roms = device.firmwares || [];
             const specs = device.specs || {};
-            const info = (value, text, more = '') => `<span class="mu-tile-info"><span class="mu-tile-count">${value}</span><span class="mu-tile-systems">${text}</span>${more}</span>`;
+            const info = (value, unit, text, more = '') => `<span class="mu-tile-info"><span class="mu-tile-count"><b>${value}</b>${unit}</span><span class="mu-tile-systems">${text}</span>${more}</span>`;
             const list = roms.slice(0, 5).map(rom => `<span><b>${rom.version}</b> ${rom.region}</span>`).join('');
-            const faces = [info(`${roms.length} ${roms.length === 1 ? 'rom' : 'roms'}`, systemNames(device).join(', '), `<span class="mu-tile-list">${list}</span>`)];
+            const faces = [info(roms.length, roms.length === 1 ? ' rom' : ' roms', systemNames(device).join(', '), `<span class="mu-tile-list">${list}</span>`)];
             const display = /^([\d.]+)\s*["”]\s*(.*)$/.exec(specs.display || '');
-            if (display) faces.push(info(`${display[1]}"`, display[2]));
+            if (display) faces.push(info(display[1], '"', display[2]));
             const storage = /^([\d.]+)\s*GB/.exec(specs.storage || '');
-            if (storage) faces.push(info(`${storage[1]} GB`, `storage${specs.ram ? `, ${specs.ram} ram` : ''}`));
+            if (storage) faces.push(info(storage[1], ' GB', `storage${specs.ram ? `, ${specs.ram} ram` : ''}`));
             const battery = /^(\d+)\s*mAh/.exec(specs.battery || '');
-            if (battery) faces.push(info(battery[1], 'mAh battery'));
+            if (battery) faces.push(info(battery[1], ' mAh', 'battery'));
             return faces.join('');
         }
 
@@ -927,14 +948,14 @@
         // The site's own tiles come first on wide screens; phones reach these by swiping.
         const appTile = (open, name, glyph, color) => `
             <button class="metro-tile mu-tile mu-app w-medium line" data-tilt data-open="${open}">
-                <span class="metro-tile-front" style="background:${color}">${icon(glyph)}<span class="mu-tile-name">${name}</span></span>
+                <span class="metro-tile-front" style="${tint(color)}">${icon(glyph)}<span class="mu-tile-name">${name}</span></span>
             </button>`;
         const roms = phones.reduce((sum, { device }) => sum + (device.firmwares || []).length, 0);
         const apps = `
             <div class="mu-block">${appTile('search', 'search', 'find', '#2d89ef')}${appTile('2', 'guides', 'library', '#603cba')}</div>
             <div class="mu-block">
                 <button class="metro-tile mu-tile mu-app w-wide line" data-tilt data-open="1">
-                    <span class="metro-tile-front" style="background:#00aba9">${icon('phone')}<span class="mu-tile-title">${phones.length} phones<small>${roms} roms from ${brands.length} brands</small></span></span>
+                    <span class="metro-tile-front" style="${tint('#00aba9')}">${icon('phone')}<span class="mu-tile-title">${phones.length} phones<small>${roms} roms from ${brands.length} brands</small></span></span>
                 </button>
             </div>
             <div class="mu-block">${appTile('3', 'tools', 'repair', '#da532c')}${appTile('4', 'about', 'help', '#2b5797')}</div>`;
@@ -945,24 +966,34 @@
         const pick = list => phones.filter(phone => list.some(brand => brand.brand === phone.brand));
         const group = (name, html, extra = '') => `<div class="mu-tile-group${extra}"><h2>${name}</h2><div class="mu-tile-grid">${html}</div></div>`;
         const tiles = group('wpdb', apps, ' mu-apps') +
-            [...large.map(brand => [brand.brand.toLowerCase(), pick([brand])]), ['more phones', pick(others)]]
+            [...large.map(brand => [brand.brand, pick([brand])]), ['More phones', pick(others)]]
                 .map(([name, list], i) => group(name, arrange(list, i))).join('');
 
-        const groups = {};
-        [...phones].sort((a, b) => a.device.name.localeCompare(b.device.name))
-            .forEach(phone => (groups[letterOf(phone.device)] ||= []).push(phone));
-        const list = Object.keys(groups).sort().map(letter => `
-            <div class="mu-group" data-letter="${letter}">
-                <button class="mu-letter line" aria-label="Jump to a letter, now at ${letter}"><span>${letter}</span></button>
-                ${groups[letter].map(phoneRow).join('')}
+        // The wide list can be sorted like the Windows 8.1 Apps view. Phones stay by name.
+        const SORTS = {
+            'by name': phone => letterOf(phone.device),
+            'by brand': phone => phone.brand,
+            'by version': phone => systemNames(phone.device)[0] || 'Other'
+        };
+        let sortedBy = 'by name';
+        let groups = {};
+        const listBy = sort => {
+            groups = {};
+            [...phones].sort((a, b) => a.device.name.localeCompare(b.device.name))
+                .forEach(phone => (groups[SORTS[sort](phone)] ||= []).push(phone));
+            return Object.keys(groups).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).map(name => `
+            <div class="mu-group" data-letter="${attr(name)}">
+                <button class="mu-letter line" aria-label="Jump to a group, now at ${attr(name)}"><span>${name}</span></button>
+                ${groups[name].map(phoneRow).join('')}
             </div>`).join('');
+        };
 
         const cards = html => `<div class="mu-cards">${html}</div>`;
         const guidePhoto = id => {
             const phone = phones.find(p => p.device.codename.toLowerCase() === id) || phones.find(p => p.brand.toLowerCase() === id) || phones[0];
             return `<img ${thumbAttributes(phone.device.image)} alt="" draggable="false">`;
         };
-        const guideList = cards(guidePages().map((g, i) => linkRow(g.title.toLowerCase(), g.description, `href="guides.html#${attr(g.id)}" data-guide="${attr(g.id)}"`,
+        const guideList = cards(guidePages().map((g, i) => linkRow(g.title, g.description, `href="guides.html#${attr(g.id)}" data-guide="${attr(g.id)}"`,
             guidePhoto(g.id.toLowerCase()), ['#99b433', '#603cba', '#2b5797', '#00aba9'][i % 4])).join(''));
         const toolList = cards(TOOLS.map(([name, text, url, glyph], i) => linkRow(name, text, `href="${attr(url)}" target="_blank" rel="noopener"`,
             icon(glyph), ['#2d89ef', '#00a300', '#da532c'][i % 3])).join(''));
@@ -972,14 +1003,14 @@
             <p class="line">Our mission is to preserve the legacy of Windows Phone by providing easy access to essential files for device recovery.</p>
             <p class="line mu-subtle">This project is not affiliated with Microsoft or any device manufacturers. All firmware files are the property of their respective owners.</p>
             <p class="line mu-subtle">Made with ❤️ by somerandomusername2 &amp; ACPI Fixed Feature Button, and LumiaDB.</p>
-            <a class="mu-button line" data-tilt href="https://lumiadb.com" target="_blank" rel="noopener">visit lumiadb</a>`;
+            <a class="mu-button line" data-tilt href="https://lumiadb.com" target="_blank" rel="noopener">visit LumiaDB</a>`;
 
         const pivot = createPivot({
             title: 'WPDB',
             onChange: labelHome,
             items: [
                 { id: 'start', label: 'start', html: `<div class="mu-tiles">${tiles}</div>` },
-                { id: 'phones', label: 'phones', html: list },
+                { id: 'phones', label: 'phones', html: listBy(sortedBy) },
                 { id: 'guides', label: 'guides', html: guideList },
                 { id: 'tools', label: 'tools', html: toolList },
                 { id: 'about', label: 'about', html: `<div class="mu-prose">${about}</div>` }
@@ -1004,14 +1035,66 @@
                 }
             }
         );
-        // Wide Start: as many rows of 150px tiles as fit, then enlarged a little so they
-        // fill the height. 40px goes to the group name, 10px to each gap.
         const wall = make('<div class="mu-wall" aria-hidden="true"><div></div></div>');
         const corner = make(`
             <div class="mu-corner">
                 <button data-corner="standard"><span>standard site</span><img src="/favicon.svg" alt="" width="40" height="40"></button>
                 <button data-corner="search" aria-label="Search">${icon('search')}</button>
             </div>`);
+        const sorter = make(`
+            <div class="mu-sort">
+                <button class="mu-sort-now" aria-haspopup="true" aria-expanded="false"><span>${sortedBy}</span></button>
+                <div class="mu-sort-list" hidden>${Object.keys(SORTS).map(name => `<button data-sort="${name}">${name}</button>`).join('')}</div>
+            </div>`);
+        const finder = make(`<button class="mu-find" aria-label="Search">${icon('search')}</button>`);
+        pivot.element.querySelector('.mu-title-bar').append(sorter, finder);
+        finder.addEventListener('click', () => go({ name: 'search' }));
+
+        const sortNow = sorter.querySelector('.mu-sort-now');
+        const sortList = sorter.querySelector('.mu-sort-list');
+        const openSort = open => {
+            sortNow.setAttribute('aria-expanded', open);
+            sortList.hidden = !open;
+            if (!open) return;
+            sortList.querySelectorAll('button').forEach(button => button.setAttribute('aria-current', button.dataset.sort === sortedBy));
+            sortList.querySelector('[aria-current="true"]').focus({ preventScroll: true });
+            // WinJS showPopup
+            animate(sortList, [{ transform: 'translateY(50px)' }, { transform: 'none' }], { duration: 367, easing: 'cubic-bezier(0.1, 0.9, 0.2, 1)' });
+            animate(sortList, [{ opacity: 0 }, { opacity: 1 }], { duration: 83 });
+        };
+        const phonePanel = pivot.element.querySelector('.mu-item[data-panel="1"]');
+        let shownSort = sortedBy;
+        const showSort = sort => {
+            if (sort === shownSort) return;
+            shownSort = sort;
+            phonePanel.querySelector('.mu-scroll').innerHTML = listBy(sort);
+            phonePanel.classList.toggle('words', sort !== 'by name');
+            phonePanel.scrollLeft = phonePanel.scrollTop = 0;
+        };
+        sorter.addEventListener('click', event => {
+            const pick = event.target.closest('button');
+            if (pick === sortNow) { openSort(sortList.hidden); return; }
+            if (!pick) return;
+            openSort(false);
+            sortNow.focus({ preventScroll: true });
+            if (pick.dataset.sort === sortedBy) return;
+            sortedBy = pick.dataset.sort;
+            sortNow.firstElementChild.textContent = sortedBy;
+            showSort(sortedBy);
+            animate(phonePanel.querySelector('.mu-scroll'), [{ opacity: 0 }, { opacity: 1 }], { duration: 333 });
+        });
+        window.addEventListener('pointerdown', event => { if (!sortList.hidden && !sorter.contains(event.target)) openSort(false); }, true);
+        sorter.addEventListener('keydown', event => {
+            if (sortList.hidden) return;
+            const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+            if (!step && event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (!step) { openSort(false); sortNow.focus({ preventScroll: true }); return; }
+            const buttons = [...sortList.children];
+            buttons[(buttons.indexOf(document.activeElement) + step + buttons.length) % buttons.length].focus({ preventScroll: true });
+        });
+
         const arrow = make(`<button class="mu-round mu-arrow" aria-label="All phones">${icon('up')}</button>`);
         const minus = make(`<button class="mu-zoom" aria-label="Zoom out">${icon('minus')}</button>`);
         pivot.element.classList.add('mu-home');
@@ -1055,19 +1138,23 @@
         });
 
         function labelHome(i) {
-            const names = ['Start', 'Phones by name', 'Guides', 'Tools', 'About'];
+            const names = ['Start', 'Phones', 'Guides', 'Tools', 'About'];
             const element = document.querySelector('.mu-home') || home?.element;
             if (!element) return;
             element.dataset.section = i;
             element.querySelector('.mu-title').textContent = isWide() ? names[i] : 'WPDB';
+            const listed = isWide() && i === 1;
+            element.querySelectorAll('.mu-title-bar > :is(.mu-sort, .mu-find)').forEach(part => { part.hidden = !listed; });
             element.querySelector('.mu-arrow').setAttribute('aria-label', i ? 'Start' : 'All phones');
         }
 
         const grid = pivot.element.querySelector('.mu-tiles');
+        // Tiles are always 150px, as in Windows 8.1; taller screens show more rows. 40px goes
+        // to the group name, 10px to each gap. Only very low windows shrink them.
         const fitTiles = () => {
             if (!isWide() || !grid.clientHeight) return;
             const rows = Math.max(1, Math.floor((grid.clientHeight - 30) / 160));
-            const size = Math.min(200, Math.floor((grid.clientHeight - 30) / rows) - 10);
+            const size = Math.min(150, Math.floor((grid.clientHeight - 30) / rows) - 10);
             grid.style.setProperty('--rows', rows);
             grid.style.setProperty('--tile', `${Math.max(100, size - size % 2)}px`);
             grid.classList.toggle('one-row', rows === 1);
@@ -1077,7 +1164,11 @@
         return {
             name: 'home',
             zoom,
-            label: () => labelHome(pivot.index),
+            label: () => {
+                openSort(false);
+                showSort(isWide() ? sortedBy : 'by name');
+                labelHome(pivot.index);
+            },
             heading: 'wpdb - Windows Phone Database',
             pivot,
             element: pivot.element,
@@ -1117,6 +1208,8 @@
             await launch(tile);
             if (token !== navigation || !splash) return;
             home.pivot.show(i);
+            // The title is shared with Start, which the launch faded out.
+            pageEffects.filter(animation => !splash.contains(animation.effect.target)).forEach(animation => animation.cancel());
             uncover();
             const entering = enterAnimations(home.blocks());
             pageEffects.push(...entering);
@@ -1133,7 +1226,7 @@
     function makeZoom(scroller, pivot) {
         const tiles = scroller.querySelector('.mu-tiles');
         const content = scroller.firstElementChild;
-        const EASE = 'transform 0.333s cubic-bezier(0.1, 0.9, 0.2, 1)';
+        const EASE = 'transform 0.333s ease-in-out';
         let out = false;
         let timer = null;
 
@@ -1215,24 +1308,32 @@
     // ---------- jump list ----------
 
     function openJumpList(groups, page) {
-        const letters = ['#', ...'abcdefghijklmnopqrstuvwxyz'];
+        const words = !!page.querySelector('.mu-item.on.words');
+        const letters = words ? [...page.querySelectorAll('.mu-item.on .mu-group')].map(group => group.dataset.letter) : ['#', ...'abcdefghijklmnopqrstuvwxyz'];
         const list = make(`
-            <div class="mu-jump" role="dialog" aria-label="Jump to a letter">
-                ${letters.map(l => `<button data-letter="${l}" data-tilt ${groups[l] ? '' : 'disabled'}>${l}</button>`).join('')}
+            <div class="mu-jump${words ? ' words' : ''}" role="dialog" aria-label="Jump to a group">
+                ${letters.map(l => `<button data-letter="${attr(l)}" data-tilt ${groups[l] ? '' : 'disabled'}>${l}</button>`).join('')}
             </div>`);
         app.appendChild(list);
-        swivel(list, true);
+        const wide = isWide();
+        const panel = page.querySelector('.mu-item.on');
+        const zoomed = wide ? semanticZoom(panel, list, true) : swivel(list, true);
         list.querySelector('button:enabled').focus({ preventScroll: true });
         openOverlay(async () => {
             list.style.pointerEvents = 'none';
-            await swivel(list, false);
+            if (wide) {
+                const back = semanticZoom(panel, list, false);
+                zoomed.forEach(animation => animation.cancel());
+                await Promise.all(back.map(settled));
+                back.forEach(animation => animation.cancel());
+            } else await swivel(list, false);
             list.remove();
         });
 
         list.addEventListener('click', event => {
             const letter = event.target.closest('button')?.dataset.letter;
             if (letter) {
-                const group = page.querySelector(`.mu-group[data-letter="${letter}"]`);
+                const group = [...page.querySelectorAll('.mu-group')].find(item => item.dataset.letter === letter);
                 const scroller = group.closest('.mu-item');
                 if (isWide()) scroller.scrollLeft += group.getBoundingClientRect().left - scroller.firstElementChild.getBoundingClientRect().left - scroller.scrollLeft;
                 else scroller.scrollTop = group.offsetTop + scroller.firstElementChild.offsetTop;
@@ -1241,13 +1342,31 @@
         });
     }
 
-    // SwivelForwardIn.xaml and SwivelBackwardOut.xaml, row by row
+    // WinJS SemanticZoom: both views scale by 0.65 while they cross-fade.
+    function semanticZoom(near, far, out) {
+        const options = { duration: 333, easing: 'ease-in-out', direction: out ? 'normal' : 'reverse' };
+        return [
+            animate(near, [{ transform: 'none', opacity: 1 }, { transform: 'scale(0.65)', opacity: 0 }], options),
+            animate(home.element.querySelector('.mu-arrow'), [{ opacity: 1 }, { opacity: 0 }], options),
+            animate(far, [{ transform: `scale(${1 / 0.65})`, opacity: 0 }, { transform: 'none', opacity: 1 }], options)
+        ];
+    }
+
+    // Read off a 1080p film of a Windows Phone 8.1 jump list: each row turns up from edge-on
+    // just after the row above it, and they fall away in the same order.
     async function swivel(list, entering) {
         const tiles = [...list.children];
+        const flat = 'perspective(999px) rotateX(0deg)';
+        const tops = tiles.map(tile => tile.offsetTop);
+        const rows = [...new Set(tops)];
         await Promise.all(tiles.map((tile, i) => settled(animate(tile, entering
-            ? [{ transform: 'perspective(999px) rotateX(45deg)', opacity: 0 }, { opacity: 1, offset: 0.03 }, { transform: 'perspective(999px) rotateX(0deg)', opacity: 1 }]
-            : [{ transform: 'perspective(999px) rotateX(0deg)', opacity: 1 }, { opacity: 1, offset: 0.96 }, { transform: 'perspective(999px) rotateX(-60deg)', opacity: 0 }],
-            { duration: entering ? 350 : 250, delay: reduced() ? 0 : Math.floor(i / 4) * (entering ? 30 : 12), easing: entering ? EASE_OUT : EASE_IN }))));
+            ? [{ transform: 'perspective(999px) rotateX(90deg)' }, { transform: flat }]
+            : [{ transform: flat }, { transform: 'perspective(999px) rotateX(-90deg)' }],
+            {
+                duration: entering ? 125 : 85,
+                delay: reduced() ? 0 : rows.indexOf(tops[i]) * (entering ? 17 : 20),
+                easing: 'cubic-bezier(0.333, 0.667, 0.667, 1)'
+            }))));
         // Finished animations would override the press tilt.
         if (entering) tiles.forEach(tile => tile.getAnimations().forEach(a => a.cancel()));
     }
@@ -1509,7 +1628,7 @@
             const url = attr(getUrl(brand, model, entry));
             return `
                 <div class="mu-download">
-                    <a class="mu-button" data-tilt href="${url}">${label} <span>${entry.size || ''}</span></a>
+                    <a class="mu-button" data-tilt href="${url}">${label} <span>${(entry.size || '').replace(/^([\d.]+)\s*([KMG])B?$/, '$1 $2B')}</span></a>
                     <button class="mu-round" data-copy="${url}" aria-label="Copy link">${icon('copy')}</button>
                 </div>`;
         };
@@ -1523,15 +1642,15 @@
             </article>`).join('') || '<p class="mu-empty line">no roms yet</p>';
 
         const specs = Object.entries(device.specs || {}).map(([key, value]) => `
-            <div class="mu-spec line"><dt class="mu-subtle">${key}</dt><dd>${value}</dd></div>`).join('') || '<p class="mu-empty line">no specs yet</p>';
+            <div class="mu-spec line"><dt class="mu-subtle">${isWide() && /^(cpu|gpu|ram)$/i.test(key) ? key.toUpperCase() : key}</dt><dd>${value}</dd></div>`).join('') || '<p class="mu-empty line">no specs yet</p>';
 
-        const photo = `<span class="mu-hero-photo" style="background:${colorOf(device)}"><img ${thumbAttributes(device.image)} alt="${attr(device.name)}" draggable="false"></span>`;
+        const photo = `<span class="mu-hero-photo" style="${tint(colorOf(device))}"><img ${thumbAttributes(device.image)} alt="${attr(device.name)}" draggable="false"></span>`;
         const facts = `
             <dl>
                 <dt class="mu-subtle">codename</dt><dd>${device.codename}</dd>
                 <dt class="mu-subtle">flashing tool</dt><dd>${device.required_tool || 'Unknown'}</dd>
             </dl>`;
-        const note = device.notes ? `<div class="mu-note line"><b>important</b><p>${device.notes}</p></div>` : '';
+        const note = device.notes ? `<div class="mu-note line"><b>${isWide() ? 'Important' : 'important'}</b><p>${device.notes}</p></div>` : '';
         // Windows 8.1 apps lay everything out on one long page (the Hub control).
         const pivot = createPivot(isWide() ? {
             title: device.name,
@@ -1630,7 +1749,7 @@
         const element = make(`
             <section class="${pane ? 'mu-pane mu-search-pane' : 'mu-page'}" tabindex="-1">
                 ${pane ? '<header><h2>Search</h2></header>' : titleBar('SEARCH')}
-                <div class="mu-search"><input type="search" aria-label="Search phones" placeholder="phone, brand or codename" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="mu-clear" aria-label="Clear" hidden>${icon('cancel')}</button></div>
+                <div class="mu-search"><input type="search" aria-label="Search phones" placeholder="${pane ? 'Phone' : 'phone'}, brand or codename" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="mu-clear" aria-label="Clear" hidden>${icon('cancel')}</button></div>
                 <div class="mu-results" aria-live="polite"><div class="mu-scroll"></div></div>
             </section>`);
         const input = element.querySelector('input');
@@ -1757,6 +1876,7 @@
     }
 
     // WinJS exitPage and enterPage, with the values Windows 8.1 used.
+    const ROWS_MS = 300; // long lists turn as quickly as Start does
     const EXIT_MS = 117;
     function enterAnimations(blocks) {
         return blocks.flatMap((block, i) => {
@@ -1769,32 +1889,48 @@
         });
     }
 
-    // Opening Start from an app. The timings are those of a Windows 8.1 recreation (the
-    // win81-start-screen-recreation Windhawk mod); Microsoft never published its own. The
-    // background shows alone at first, then the groups arrive one after another, moving in
-    // from the right while they grow, and the title fades in last. `spent` is how long the
-    // old page already took to leave.
+    // Start and app launches use the storyboards Windows keeps in its theme (uxtheme's
+    // GetThemeAnimationTransform, class "Animations", unnamed ids 56 to 62). Which one belongs
+    // to what was checked against a recording of Windows 8. The table leaves distances to the
+    // caller, so how far Start travels was measured: 180px, the same on two PCs.
+    const FAST_IN = 'cubic-bezier(0.1, 0.9, 0.2, 1)';
     const START_FADE = 100;
     function enterStart(spent = 0) {
         quietUntil = performance.now() + 2000;
         const at = ms => reduced() ? 0 : Math.max(0, ms - spent);
-        const easing = 'cubic-bezier(0.25, 1, 0.5, 1)';
         const { element, panel, index } = home.pivot;
-        const seen = part => { const box = part.getBoundingClientRect(); return box.right > 0 && box.left < window.innerWidth; };
-        const groups = index === 0 ? [...panel.querySelectorAll('.mu-tile-group')].filter(seen) : [panel];
-        const slide = Math.round(110 * window.innerWidth / 1920);
+        const fade = (name, duration, delay) => animate(element.querySelector(name), [{ opacity: 0 }, { opacity: 1 }], { duration, delay: at(delay) });
+        // All of Start slides in as one surface while its columns appear one after another,
+        // each growing from its left edge. Fitted to 1080p recordings of Windows 8.1.
+        const surface = index === 0 ? panel.querySelector('.mu-tiles') : panel;
+        const columns = new Map();
+        if (index === 0) {
+            for (const part of surface.querySelectorAll('.mu-tile-group h2, .mu-tile-grid > *')) {
+                const box = part.getBoundingClientRect();
+                if (!box.width || box.right <= 0 || box.left >= window.innerWidth) continue;
+                const left = Math.round(box.left);
+                if (!columns.has(left)) columns.set(left, []);
+                columns.get(left).push([part, box]);
+            }
+        } else columns.set(0, [[panel, panel.getBoundingClientRect()]]);
+        const area = surface.getBoundingClientRect();
+        const fill = 'backwards'; // finished tiles give up their layers; the surface keeps its own
+        const middle = (Math.max(0, area.top) + Math.min(window.innerHeight, area.bottom)) / 2;
         return [
-            ...groups.flatMap((group, i) => {
-                const delay = at(260 + i * 33);
-                return [
-                    animate(group, [{ opacity: 0 }, { opacity: 1 }], { duration: 65, delay }),
-                    // One motion. The recreation ends the growth after 230ms, which leaves a
-                    // sideways drift at full size for the last 200ms.
-                    animate(group, [{ transform: `translateX(${slide}px) scale(0.83)` }, { transform: 'none' }], { duration: 420, delay, easing })
-                ];
+            animate(surface, [{ transform: 'translateX(180px)' }, { transform: 'none' }], { duration: 700, delay: at(83), easing: FAST_IN }),
+            ...[...columns].sort(([a], [b]) => a - b).flatMap(([, parts], i) => {
+                const wait = Math.min(200, i * 33);
+                return parts.flatMap(([part, box]) => {
+                    const transformOrigin = `0 ${Math.round(middle - box.top)}px`;
+                    return [
+                        animate(part, [{ opacity: 0 }, { opacity: 1 }], { duration: 133, delay: at(100 + wait), fill }),
+                        animate(part, [{ transform: 'scale(0.757)', transformOrigin }, { transform: 'none', transformOrigin }], { duration: 450, delay: at(100 + wait), easing: FAST_IN, composite: part === surface ? 'add' : 'replace', fill })
+                    ];
+                });
             }),
-            ...['.mu-title-bar', '.mu-corner', '.mu-arrow'].map(name =>
-                animate(element.querySelector(name), [{ opacity: 0 }, { opacity: 1 }], { duration: 190, delay: at(470) }))
+            fade('.mu-title-bar', 250, 166),
+            fade('.mu-corner', 250, 166),
+            fade('.mu-arrow', 167, 450)
         ];
     }
 
@@ -1809,28 +1945,81 @@
         splash = null;
     }
 
-    // Windows 8 launch: the tile turns over while growing into a full splash screen.
+    // The new window: a splash screen in the colour of what was picked
+    function makeSplash(face, picture) {
+        splash = make(`<div class="mu-splash" aria-hidden="true"><div class="mu-window"><div class="mu-splash-logo" style="${face.style.cssText}"></div></div></div>`);
+        const window = splash.querySelector('.mu-splash-logo');
+        window.append(picture.cloneNode(true));
+        stage.appendChild(splash);
+        return window;
+    }
+
+    // Opened from a tile: Start drops away, the tile turns until it is edge-on, and the
+    // window swings in behind it, a little too far and back.
     async function launch(tile) {
         const area = stage.getBoundingClientRect();
         const box = tile.getBoundingClientRect();
-        splash = make(`<div class="mu-splash" style="background:${tile.querySelector('.metro-tile-front').style.background}"></div>`);
-        splash.appendChild(tile.querySelector('img, .mu-icon').cloneNode(true));
-        stage.appendChild(splash);
+        const front = tile.cloneNode(false);
+        front.removeAttribute('href');
+        front.classList.remove('line', 'lit', 'selected');
+        front.append(tile.querySelector(tile.querySelector('.is-flipped') ? '.metro-tile-back' : '.metro-tile-front').cloneNode(true));
+        front.style.cssText = `position:absolute;left:${box.left - area.left}px;top:${box.top - area.top}px;width:${box.width}px;height:${box.height}px`;
+        const face = makeSplash(tile.querySelector('.metro-tile-front'), tile.querySelector('img, .mu-icon'));
+        splash.append(front);
         const x = box.left + box.width / 2 - area.left - area.width / 2;
         const y = box.top + box.height / 2 - area.top - area.height / 2;
-        const depth = Math.round(area.width * 2);
+        const depth = `perspective(${Math.round(area.width * 5)}px)`;
+        // Never smaller than the tile it takes over from
+        const from = Math.max(0.36, box.height * 1.33 / area.height);
+        const { element, panel } = home.pivot;
         tile.style.visibility = 'hidden';
-        const grow = animate(splash, [
-            { transform: `perspective(${depth}px) translate(${x}px, ${y}px) rotateY(-180deg) scale(${box.width / area.width}, ${box.height / area.height})` },
-            { transform: `perspective(${depth}px) translate(0px, 0px) rotateY(0deg) scale(1, 1)` }
-        ], { duration: 480, easing: 'cubic-bezier(0.3, 0.1, 0.15, 1)' });
+
+        // Start shrinks towards the middle of the screen (57)
+        const scroller = panel.firstElementChild;
+        const view = scroller.getBoundingClientRect();
+        scroller.style.transformOrigin = `${area.left + area.width / 2 - view.left}px ${area.top + area.height / 2 - view.top}px`;
+        const gone = { duration: 100 };
+        const swing = animate(face, [
+            { transform: `${depth} rotateY(-90deg)` },
+            { transform: `${depth} rotateY(0deg)` }
+        ], { duration: 570, delay: 150, easing: 'cubic-bezier(0.41, 0.52, 0.6, 1.4)' });
+        pageEffects.push(
+            animate(scroller, [{ transform: 'none', opacity: 1 }, { transform: 'scale(0.64)', opacity: 0 }], { ...gone, easing: 'cubic-bezier(0.3, 0.34, 0.56, 0.79)' }),
+            ...['.mu-title-bar', '.mu-corner', '.mu-arrow'].map(name => animate(element.querySelector(name), [{ opacity: 1 }, { opacity: 0 }], gone)),
+            // The tile (62, target 1). It grows by a third on its way.
+            animate(front, [{ transform: 'none' }, { transform: `translate(${-x * 0.4}px, ${-y * 0.4}px) scale(1.33)` }], { duration: 250, easing: 'ease' }),
+            animate(front.firstChild, [{ transform: `${depth} rotateY(0deg)` }, { transform: `${depth} rotateY(90deg)` }], { duration: 183, easing: 'ease' }),
+            // The window (62, targets 2 and 8). Where it starts from was measured in the recording.
+            animate(face, [{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: 150 }),
+            swing
+        );
+        const grow = animate(face.parentElement, [
+            { transform: `translate(${x * 0.6}px, ${y * 0.6}px) scale(${from})` },
+            { transform: 'translate(0px, 0px) scale(1)' }
+        ], { duration: 617, delay: 273, easing: FAST_IN });
         pageEffects.push(grow);
-        await settled(grow);
+        await settled(swing);
         tile.style.visibility = '';
+        scroller.style.transformOrigin = '';
+    }
+
+    // Opened from a list: there is no tile to turn, so the window swings in by itself (58).
+    async function launchRow(row) {
+        const thumb = row.querySelector('.mu-thumb');
+        const face = makeSplash(thumb, thumb.querySelector('img, .mu-icon'));
+        const depth = `perspective(${Math.round(stage.clientWidth * 0.7)}px)`;
+        const swing = animate(face, [
+            { transform: `${depth} rotateY(-30deg) scale(0.5)` },
+            { transform: `${depth} rotateY(0deg) scale(1)` }
+        ], { duration: 733, easing: FAST_IN });
+        pageEffects.push(swing);
+        await settled(swing);
     }
 
     function leaveWide(leaving, picked) {
-        if (picked?.classList.contains('metro-tile') && !reduced()) return launch(picked);
+        if (reduced()) return;
+        if (picked?.classList.contains('metro-tile')) return launch(picked);
+        if (picked?.querySelector('.mu-thumb :is(img, .mu-icon)')) return launchRow(picked);
         // Windows apps have no exit animation: the next page simply takes over, going back
         // included (WinJS createPageNavigationAnimations).
     }
@@ -1844,10 +2033,12 @@
 
     async function enterWide(next, returning) {
         uncover();
-        const entering = returning && next === home && home.pivot.index < 2 ? enterStart() : enterAnimations(next.blocks());
-        pageEffects.push(...entering);
+        const launched = pageEffects;
+        const entering = next === home && home.pivot.index < 2 ? enterStart(returning ? 0 : START_FADE) : enterAnimations(next.blocks());
+        pageEffects = [...launched, ...entering];
         await Promise.all(entering.map(settled));
-        entering.forEach(animation => animation.cancel());
+        // The launch leaves Start faded out, ready to be shown again only now.
+        [...launched, ...entering].forEach(animation => animation.cancel());
     }
 
     async function show(route, direction, picked, instant = false) {
@@ -1892,7 +2083,7 @@
             const parts = leaving.parts();
             const turned = wide ? leaveWide(leaving, picked) : turn(`${direction}Out`, picked
                 ? [...parts.filter(part => part !== picked), picked]
-                : [leaving.element], stage, 1000);
+                : [leaving.element], stage, ROWS_MS, { rows: true, last: picked });
             // Build the next page while this one is already moving. The turn runs on the
             // compositor, so the work does not hold it up.
             await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
@@ -1918,14 +2109,14 @@
         next.element.classList.remove('away');
         document.title = next.heading;
         setBar(next.buttons, next.menu);
-        const arrived = wide ? enterWide(next, !!leaving) : turn(`${direction}In`, direction === 'backward' || !leaving ? next.parts() : [next.element], stage, 1000);
+        const arrived = wide ? enterWide(next, !!leaving) : turn(`${direction}In`, direction === 'backward' || !leaving ? next.parts() : [next.element], stage, ROWS_MS, { rows: true });
 
         if (leaving) {
             leaving.element.style.pointerEvents = 'none';
             const finish = finishLeaving = () => {
                 clearTimeout(timer);
                 finishLeaving = null;
-                leaving.element.style.pointerEvents = '';
+                leaving.element.style.pointerEvents = leaving.element.style.background = '';
                 if (leaving === current) return; // already back on it
                 if (leaving === home) home.element.classList.add('away');
                 else leaving.element.remove();
@@ -1934,7 +2125,8 @@
             };
             let timer = null;
             if (wide && next === home && home.pivot.index < 2 && !reduced()) {
-                // The page fades to reveal the Start background behind it.
+                // The page fades to reveal the Start background behind it, its own included.
+                leaving.element.style.background = 'var(--bg)';
                 pageEffects.push(animate(leaving.element, [{ opacity: 1 }, { opacity: 0 }], { duration: START_FADE }));
                 timer = setTimeout(finish, START_FADE);
             } else finish();
@@ -1943,7 +2135,13 @@
         else next.element.focus({ preventScroll: true });
         await arrived;
         quietUntil = Math.max(quietUntil, performance.now() + 1000);
-        if (token === navigation) next.entered?.();
+        if (token !== navigation) return;
+        document.documentElement.classList.remove('at-start');
+        next.entered?.();
+        // Lay out the hidden panels now, so the first switch to one starts at once.
+        setTimeout(() => {
+            if (token === navigation) next.element.querySelectorAll('.mu-item:not(.on) .mu-scroll').forEach(panel => panel.lastElementChild?.getBoundingClientRect());
+        }, 300);
     }
 
     app.addEventListener('click', event => {
@@ -1959,7 +2157,7 @@
     function moveFocus(key) {
         const scope = pane || (overlay ? app.querySelector('.mu-jump, .mu-hold') : current.element);
         const items = [...scope.querySelectorAll('a, button:enabled')]
-            .filter(item => item.offsetWidth && getComputedStyle(item).visibility === 'visible' && !item.closest('.copy'));
+            .filter(item => item.offsetWidth && getComputedStyle(item).visibility === 'visible' && !isHidden(item) && !item.closest('.copy'));
         const active = document.activeElement;
         if (!items.includes(active)) {
             (items.find(item => item.matches('.line')) || items[0])?.focus();

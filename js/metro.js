@@ -81,7 +81,8 @@ const Metro = (() => {
     // With several elements they go one after another (feathering). The phone waits
     // 40 or 50ms between items; `spread` caps the total because a desktop window shows far
     // more tiles than a phone. Leaving elements stay hidden until cancel() is called.
-    async function turnstile(mode, elements, page, spread = 250) {
+    // With `rows`, items at the same height go together, and `last` goes after all others.
+    async function turnstile(mode, elements, page, spread = 250, { rows = false, last } = {}) {
         const items = elements.filter(inView);
         if (reducedMotion.matches || !items.length) return;
 
@@ -94,12 +95,14 @@ const Metro = (() => {
         const fill = entering ? 'both' : 'forwards';
 
         // Measure everything before animating anything.
-        const origins = items.map(el => {
-            const box = el.getBoundingClientRect();
+        const boxes = items.map(el => el.getBoundingClientRect());
+        const tops = [...new Set(boxes.map(box => Math.round(box.top)))].sort((a, b) => a - b);
+        const turnOf = (el, i) => !rows ? i : el === last ? tops.length : tops.indexOf(Math.round(boxes[i].top));
+        const origins = boxes.map(box => {
             return `${pageRect.left - 40 - box.left}px ${window.innerHeight / 2 - box.top}px`;
         });
         const animations = items.flatMap((el, i) => {
-            const delay = i * step;
+            const delay = turnOf(el, i) * step;
             const transformOrigin = origins[i];
             return [
                 play(el, [
@@ -114,7 +117,7 @@ const Metro = (() => {
             ];
         });
 
-        const total = duration + step * (items.length - 1);
+        const total = duration + step * Math.max(...items.map(turnOf));
         await finished(animations, total);
         if (entering) release(animations);
     }
@@ -249,6 +252,12 @@ const Metro = (() => {
             }
             const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)) - 0.5;
             const y = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)) - 0.5;
+            if (flat.matches && document.documentElement.classList.contains('metro-ui')) {
+                // Windows 8 tiles: 3% smaller and 2 degrees away from the finger (theme storyboard 60)
+                const length = Math.hypot(x, y) || 1;
+                element.style.transform = `perspective(999px) rotateX(${-2 * y / length}deg) rotateY(${2 * x / length}deg) scale(0.97)`;
+                return;
+            }
             const magnitude = Math.abs(x) + Math.abs(y);
             const share = magnitude > 0 ? Math.abs(x) / magnitude : 0;
             const angle = magnitude * MAX_ANGLE;
@@ -270,6 +279,7 @@ const Metro = (() => {
             element.classList.add('is-tilting');
             lean(event);
             if (element.style.transform.startsWith('scale')) element.style.transition = `transform 167ms ${EASE_PANEL}`;
+            else if (flat.matches && document.documentElement.classList.contains('metro-ui')) element.style.transition = 'transform 120ms linear';
         }
 
         function letGo(event) {

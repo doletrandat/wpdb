@@ -30,14 +30,26 @@
     src: local("Segoe WP Semibold"), local("Segoe UI Semibold"), url("https://cdn.jsdelivr.net/npm/@fontsource/selawik@5.2.1/files/selawik-latin-600-normal.woff2") format("woff2");
 }
 
-/* The phone's dark and light themes */
+/* Windows Phone sets titles and lists in Semilight. This file is from Microsoft's Winstrap. */
+@font-face {
+    font-family: "Selawik";
+    font-weight: 350;
+    font-display: swap;
+    src: local("Segoe WP SemiLight"), local("Segoe UI Semilight"), url("https://cdn.jsdelivr.net/npm/winstrap@0.5.12/dist/fonts/selawksl.ttf") format("truetype");
+}
+
+/* The phone's dark and light themes. Sizes on phones are WinJS's own for Windows Phone 8.1
+   (src/less/phone, styles-pivot.less), scaled from its 400px wide screen to 360px. */
 html.metro-ui {
+    --light: 350;
+    --unselected: 0.4;
     --bg: #000;
     --fg: #fff;
     --subtle: rgba(255, 255, 255, 0.6);
     --dim: rgba(255, 255, 255, 0.4);
     --chrome: #1f1f1f;
     --disabled: #1f1f1f;
+    --veil: rgba(0, 0, 0, 0.6);
     --accent: #2d89ef;
     --accent-text: #4a9cf5;
     color-scheme: dark;
@@ -49,8 +61,10 @@ html.metro-ui {
         --fg: #000;
         --subtle: rgba(0, 0, 0, 0.6);
         --dim: rgba(0, 0, 0, 0.4);
+        --unselected: 0.2;
         --chrome: #ddd;
         --disabled: #e6e6e6;
+        --veil: rgba(255, 255, 255, 0.6);
         --accent-text: #1a6fcc;
         color-scheme: light;
     }
@@ -122,7 +136,7 @@ html.metro-ui body > :not(#metro) {
     outline: none;
 }
 
-#metro :focus-visible:not(.mu-page) {
+#metro :focus-visible:not(.mu-page, input) {
     outline: 2px solid var(--fg);
     outline-offset: 2px;
 }
@@ -159,12 +173,11 @@ html.metro-ui body > :not(#metro) {
 }
 
 #metro .mu-title {
-    padding: 14px 18px 0;
+    padding: 11px 18px 0;
     overflow: hidden;
-    font-size: 15px;
+    font-size: 16.8px;
     font-weight: 600;
-    line-height: 20px;
-    letter-spacing: 0.02em;
+    line-height: 22px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -178,19 +191,19 @@ html.metro-ui body > :not(#metro) {
 #metro .mu-track {
     display: flex;
     width: max-content;
+    margin-top: -2px;
     will-change: transform;
 }
 
 #metro .mu-track button {
     flex: none;
-    padding: 0 18px 10px 0;
+    padding: 0 16px 10px 0;
     font-size: 54px;
-    font-weight: 300;
+    font-weight: var(--light);
     line-height: 62px;
-    letter-spacing: -0.02em;
     white-space: nowrap;
-    opacity: 0.4;
-    transition: opacity 0.25s;
+    opacity: var(--unselected);
+    transition: opacity 0.167s linear;
 }
 
 #metro .mu-track button.on {
@@ -205,6 +218,8 @@ html.metro-ui body > :not(#metro) {
     position: relative;
     flex: 1;
     overflow: hidden;
+    /* Swapping a title or a corner button must not lay out every panel again */
+    contain: size layout;
 }
 
 #metro .mu-item,
@@ -218,6 +233,7 @@ html.metro-ui body > :not(#metro) {
 #metro .mu-item {
     position: absolute;
     inset: 0;
+    padding-top: 13px;
 }
 
 #metro .mu-results {
@@ -259,6 +275,17 @@ html.metro-ui body > :not(#metro) {
 
 #metro .mu-item:not(.on) {
     visibility: hidden;
+}
+
+/* Visibility is inherited, so every switch restyled and laid out thousands of elements just
+   as the motion began. This hides the same boxes and leaves their contents alone. */
+@supports (content-visibility: hidden) {
+    #metro .mu-page.away,
+    #metro .mu-item:not(.on) {
+        visibility: visible;
+        content-visibility: hidden;
+        clip-path: inset(100%); /* the empty box would still catch clicks */
+    }
 }
 
 /* Start tiles */
@@ -316,6 +343,15 @@ html.metro-ui body > :not(#metro) {
     height: calc(100% - 14px);
 }
 
+/* js/metro-app.js gives every coloured surface --flat, and --from and --to for shading */
+#metro .metro-tile-front,
+#metro .metro-tile-back,
+#metro .mu-thumb,
+#metro .mu-hero-photo,
+#metro .mu-splash-logo {
+    background: var(--flat);
+}
+
 #metro .metro-tile-front {
     align-items: center;
 }
@@ -347,7 +383,7 @@ html.metro-ui body > :not(#metro) {
 
 #metro .mu-tile-count {
     font-size: 30px;
-    font-weight: 300;
+    font-weight: var(--light);
     line-height: 34px;
 }
 
@@ -403,12 +439,19 @@ html.metro-ui body > :not(#metro) {
 
 #metro .mu-large {
     font-size: 24px;
-    font-weight: 300;
+    font-weight: var(--light);
     line-height: 30px;
+}
+
+#metro .mu-row-text > :not(.mu-wrap) {
+    /* Room for descenders inside the clipped line */
+    margin-bottom: -0.16em;
+    padding-bottom: 0.16em;
 }
 
 #metro .mu-row-text > .mu-wrap,
 #metro .mu-wrap {
+    overflow: visible;
     overflow-wrap: anywhere;
     white-space: normal;
 }
@@ -421,7 +464,7 @@ html.metro-ui body > :not(#metro) {
 
 #metro .mu-letter {
     position: sticky;
-    top: -6px;
+    top: -13px;
     z-index: 1;
     display: block;
     width: 100%;
@@ -445,7 +488,7 @@ html.metro-ui body > :not(#metro) {
     padding: 12px 0;
     color: var(--subtle);
     font-size: 30px;
-    font-weight: 300;
+    font-weight: var(--light);
 }
 
 /* Jump list */
@@ -460,7 +503,7 @@ html.metro-ui body > :not(#metro) {
     padding: calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));
     overflow-y: auto;
     scrollbar-width: none;
-    background: var(--bg);
+    background: var(--veil); /* the list stays visible, dimmed */
 }
 
 #metro .mu-jump button {
@@ -501,7 +544,7 @@ html.metro-ui body > :not(#metro) {
     width: 100%;
     padding: 10px 18px;
     font-size: 24px;
-    font-weight: 300;
+    font-weight: var(--light);
     line-height: 30px;
 }
 
@@ -521,11 +564,12 @@ html.metro-ui body > :not(#metro) {
 /* Buttons: outlined, filled while pressed */
 #metro .mu-button {
     display: inline-block;
-    padding: 7px 14px 9px;
+    position: relative;
+    padding: 4px 8px 6px;
     border: 2px solid var(--fg);
-    font-size: 18px;
+    font-size: 16.8px;
     font-weight: 600;
-    line-height: 24px;
+    line-height: 22px;
 }
 
 #metro .mu-button span {
@@ -533,7 +577,6 @@ html.metro-ui body > :not(#metro) {
 }
 
 #metro .mu-button:active {
-    border-color: var(--accent);
     background: var(--accent);
     color: #fff;
 }
@@ -620,8 +663,15 @@ html.metro-ui body > :not(#metro) {
 }
 
 #metro .mu-download .mu-round {
-    width: 44px;
-    height: 44px;
+    position: relative;
+}
+
+/* The controls are as small as on the phone; the area that takes the finger is not. */
+#metro .mu-button::after,
+#metro .mu-download .mu-round::after {
+    content: "";
+    position: absolute;
+    inset: -9px;
 }
 
 #metro .mu-spec {
@@ -630,7 +680,7 @@ html.metro-ui body > :not(#metro) {
 
 #metro .mu-spec dd {
     font-size: 22px;
-    font-weight: 300;
+    font-weight: var(--light);
     line-height: 28px;
 }
 
@@ -650,7 +700,7 @@ html.metro-ui body > :not(#metro) {
 
 #metro .mu-lead {
     font-size: 22px;
-    font-weight: 300;
+    font-weight: var(--light);
     line-height: 28px;
 }
 
@@ -667,7 +717,7 @@ html.metro-ui body > :not(#metro) {
     background: var(--accent);
     color: #fff;
     font-size: 30px;
-    font-weight: 300;
+    font-weight: var(--light);
     line-height: 38px;
 }
 
@@ -678,7 +728,7 @@ html.metro-ui body > :not(#metro) {
 
 #metro .mu-step h2 {
     font-size: 24px;
-    font-weight: 300;
+    font-weight: var(--light);
     line-height: 28px;
 }
 
@@ -834,7 +884,7 @@ html.metro-ui body > :not(#metro) {
     width: 100%;
     padding: 9px 0;
     font-size: 24px;
-    font-weight: 300;
+    font-weight: var(--light);
     line-height: 30px;
 }
 
@@ -882,6 +932,8 @@ html.metro-ui body > :not(#metro) {
 #metro .mu-wall,
 #metro .mu-cover,
 #metro .mu-corner,
+#metro .mu-sort,
+#metro .mu-find,
 #metro .mu-round.mu-arrow,
 #metro .mu-zoom,
 #metro .mu-charms,
@@ -893,18 +945,29 @@ html.metro-ui body > :not(#metro) {
     position: absolute;
     inset: 0;
     z-index: 25;
+    overflow: hidden;
+}
+
+#metro .mu-window {
+    position: absolute;
+    inset: 0;
+}
+
+#metro .mu-splash-logo {
+    position: absolute;
+    inset: 0;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-#metro .mu-splash img {
+#metro .mu-splash-logo img {
     width: auto;
     height: 40%;
     object-fit: contain;
 }
 
-#metro .mu-splash .mu-icon {
+#metro .mu-splash-logo .mu-icon {
     font-size: min(30vh, 280px);
     line-height: 1;
 }
@@ -913,10 +976,17 @@ html.metro-ui body > :not(#metro) {
     /* Sizes, colours and timings come from the Windows 8.1 styles in WinJS 3.0
        (src/less/desktop). 1pt = 1.333px. */
     html.metro-ui {
+        --light: 300;
         --bg: #1d1d1d;
         --chrome: rgba(255, 255, 255, 0.13);
         --bar: #000;
         --start: #001e4e;
+    }
+
+    html.at-start,
+    html.at-start body,
+    html.at-start #metro {
+        background: var(--start);
     }
 
     #metro {
@@ -945,7 +1015,7 @@ html.metro-ui body > :not(#metro) {
     #metro .mu-title {
         padding: 0;
         font-size: 56px;
-        font-weight: 300;
+        font-weight: var(--light);
         line-height: 74px;
         letter-spacing: 0;
     }
@@ -961,16 +1031,6 @@ html.metro-ui body > :not(#metro) {
 
     #metro .mu-back .mu-icon {
         font-size: 24px;
-    }
-
-    #metro .mu-back:hover {
-        background: var(--chrome);
-        color: inherit;
-    }
-
-    #metro .mu-back:active {
-        background: var(--fg);
-        color: var(--bg);
     }
 
     /* Section headers are a Windows Phone control */
@@ -1054,7 +1114,7 @@ html.metro-ui body > :not(#metro) {
         min-height: 40px;
         padding: 2px;
         font-size: 27px;
-        font-weight: 300;
+        font-weight: var(--light);
         line-height: 40px;
     }
 
@@ -1063,12 +1123,104 @@ html.metro-ui body > :not(#metro) {
         width: 44px;
     }
 
-    #metro .mu-corner button:hover {
-        background: var(--chrome);
+    @media (hover: hover) {
+        #metro .mu-corner button:hover {
+            background: var(--chrome);
+        }
     }
 
     #metro .mu-corner .mu-icon {
         font-size: 24px;
+    }
+
+    /* Phone list heading: sort menu and search box as in the Windows 8.1 Apps view */
+    #metro .mu-sort:not([hidden]) {
+        position: relative;
+        display: block;
+        margin-left: 16px;
+    }
+
+    #metro .mu-home .mu-title-bar {
+        display: flex;
+        align-items: baseline;
+    }
+
+    #metro .mu-sort-now {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 26.67px;
+        font-weight: var(--light);
+        line-height: 36px;
+    }
+
+    #metro .mu-sort-now::after {
+        content: "";
+        width: 9px;
+        height: 9px;
+        margin-top: -2px;
+        border: solid;
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+    }
+
+    #metro .mu-sort-list:not([hidden]) {
+        position: absolute;
+        top: -13px;
+        left: -10px;
+        width: 239px;
+        border: 2px solid #000;
+        background: #fff;
+        color: #000;
+    }
+
+    #metro .mu-sort-list button {
+        display: block;
+        width: 100%;
+        height: 60px;
+        padding: 0 8px 2px;
+        font-size: 26.67px;
+        font-weight: var(--light);
+        text-align: left;
+    }
+
+    @media (hover: hover) {
+        #metro .mu-sort-list button:hover {
+            background: #dedede;
+        }
+    }
+
+    #metro .mu-sort-list button:focus-visible {
+        outline: 2px dotted #000;
+        outline-offset: -4px;
+    }
+
+    #metro .mu-sort-list button[aria-current="true"] {
+        background: var(--accent);
+        color: #fff;
+    }
+
+    #metro .mu-find:not([hidden]) {
+        position: absolute;
+        top: 63px;
+        right: 50px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        width: 265px;
+        height: 33px;
+        padding: 0 8px;
+        background: var(--chrome);
+    }
+
+    #metro .mu-find .mu-icon {
+        font-size: 16px;
+    }
+
+    @media (hover: hover) {
+        #metro .mu-find:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
     }
 
     /* The outgoing title during the slide between Start and the phone list */
@@ -1107,7 +1259,7 @@ html.metro-ui body > :not(#metro) {
         justify-content: center;
         width: 25px;
         height: 25px;
-        background: rgba(255, 255, 255, 0.3);
+        background: rgba(216, 216, 216, 0.33);
         opacity: 0;
         pointer-events: none;
     }
@@ -1119,7 +1271,12 @@ html.metro-ui body > :not(#metro) {
     }
 
     #metro .mu-zoom:hover {
-        background: rgba(255, 255, 255, 0.5);
+        background: #d8d8d8;
+        color: #000;
+    }
+
+    #metro .mu-zoom:active {
+        background: #fff;
     }
 
     #metro .mu-zoom .mu-icon {
@@ -1134,7 +1291,7 @@ html.metro-ui body > :not(#metro) {
         white-space: nowrap;
         transform: scale(var(--unscale, 1));
         transform-origin: 0 100%;
-        transition: transform 0.333s cubic-bezier(0.1, 0.9, 0.2, 1);
+        transition: transform 0.333s ease-in-out;
     }
 
     /* Transformed tiles still count at full size for scrolling, so cut the rest off */
@@ -1151,9 +1308,11 @@ html.metro-ui body > :not(#metro) {
         pointer-events: none;
     }
 
-    #metro .zoomed .mu-tile-group:hover {
-        outline: calc(2px * var(--unscale, 1)) solid var(--dim);
-        outline-offset: calc(6px * var(--unscale, 1));
+    @media (hover: hover) {
+        #metro .zoomed .mu-tile-group:hover {
+            outline: calc(2px * var(--unscale, 1)) solid var(--dim);
+            outline-offset: calc(6px * var(--unscale, 1));
+        }
     }
 
     /* Selected tile: frame with a tick in the corner */
@@ -1206,7 +1365,7 @@ html.metro-ui body > :not(#metro) {
         flex: none;
         margin-bottom: 14px;
         font-size: 26.67px;
-        font-weight: 300;
+        font-weight: var(--light);
         line-height: 36px;
     }
 
@@ -1224,10 +1383,16 @@ html.metro-ui body > :not(#metro) {
         margin-bottom: 10px;
     }
 
-    #metro .mu-hub-section .mu-large {
-        font-size: 26.67px;
-        font-weight: 300;
-        line-height: 32px;
+    /* One step below the section heading */
+    #metro .mu-hub-section .mu-large,
+    #metro .mu-hub-section .mu-empty {
+        font-size: 20px;
+        line-height: 26px;
+    }
+
+    #metro .mu-spec dd {
+        font-size: 20px;
+        line-height: 26px;
     }
 
     /* Content fills columns and scrolls sideways */
@@ -1323,29 +1488,26 @@ html.metro-ui body > :not(#metro) {
     #metro .mu-spec,
     #metro .mu-step,
     #metro .mu-hero,
+    #metro .mu-hub-section .mu-hero-photo + dl,
     #metro .mu-note,
     #metro .mu-prose > * {
         break-inside: avoid;
     }
 
-    /* Guides and tools: large tiles side by side, wrapping into rows */
-    #metro .mu-item[data-panel="2"],
-    #metro .mu-item[data-panel="3"] {
-        overflow: hidden auto;
-    }
-
-    #metro .mu-item[data-panel="2"] .mu-scroll,
-    #metro .mu-item[data-panel="3"] .mu-scroll {
-        width: auto;
-        height: auto;
+    /* Guides and tools: large tiles that fill each column, then continue sideways */
+    #metro .mu-item:is([data-panel="2"], [data-panel="3"]) .mu-scroll {
         columns: auto;
     }
 
     #metro .mu-scroll > .mu-cards {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(340px, 400px));
+        grid-template-rows: repeat(auto-fill, 340px);
+        grid-auto-columns: 400px;
+        grid-auto-flow: column;
         gap: 10px;
+        width: max-content;
         max-width: none;
+        height: 100%;
     }
 
     #metro .mu-card {
@@ -1355,7 +1517,6 @@ html.metro-ui body > :not(#metro) {
         gap: 0;
         min-height: 0;
         padding: 0;
-        background: var(--card);
         color: #fff;
         --subtle: rgba(255, 255, 255, 0.85);
     }
@@ -1364,7 +1525,9 @@ html.metro-ui body > :not(#metro) {
         display: flex;
         align-items: center;
         justify-content: center;
-        height: 240px;
+        flex: 1;
+        height: 0;
+        min-height: 0;
         padding-top: 20px;
     }
 
@@ -1386,7 +1549,7 @@ html.metro-ui body > :not(#metro) {
     #metro a.mu-card .mu-large {
         margin-bottom: 4px;
         font-size: 26.67px;
-        font-weight: 300;
+        font-weight: var(--light);
         line-height: 32px;
     }
 
@@ -1396,9 +1559,10 @@ html.metro-ui body > :not(#metro) {
         line-height: 20px;
     }
 
-    #metro a.mu-card:hover {
-        background: var(--card);
-        outline: 3px solid var(--dim);
+    @media (hover: hover) {
+        #metro a.mu-card:hover {
+            outline: 3px solid var(--dim);
+        }
     }
 
     /* Reading pages: guides and about */
@@ -1417,13 +1581,21 @@ html.metro-ui body > :not(#metro) {
         max-width: 480px;
     }
 
+    #metro .mu-lead,
+    #metro .mu-step h2 {
+        font-size: 26.67px;
+        line-height: 34px;
+    }
+
     #metro .mu-prose .mu-subtle {
         font-size: 15px;
         line-height: 20px;
     }
 
-    #metro .mu-row:hover {
-        background: var(--chrome);
+    @media (hover: hover) {
+        #metro .mu-row:hover {
+            background: var(--chrome);
+        }
     }
 
     #metro .mu-letter {
@@ -1431,7 +1603,7 @@ html.metro-ui body > :not(#metro) {
         /* Reaches behind the first row, so a letter never sits alone at the end of a
            column. Firefox ignores break-after: avoid. */
         margin-bottom: -50px;
-        padding: 0 0 56px;
+        padding: 12px 0 56px; /* 50px like a row, plus the row it reaches behind */
         background: none;
         break-inside: avoid;
     }
@@ -1455,7 +1627,7 @@ html.metro-ui body > :not(#metro) {
         padding: 0;
         border: 0;
         font-size: 26.67px;
-        font-weight: 300;
+        font-weight: var(--light);
         line-height: 32px;
     }
 
@@ -1465,6 +1637,11 @@ html.metro-ui body > :not(#metro) {
         gap: 10px;
         margin-bottom: 0;
         padding: 5px;
+    }
+
+    #metro .mu-row:not(.mu-card) {
+        height: 50px;
+        min-height: 0;
     }
 
     #metro .mu-row .mu-large {
@@ -1492,7 +1669,7 @@ html.metro-ui body > :not(#metro) {
     #metro .mu-tiles {
         display: flex;
         --tile: 150px;
-        gap: 56px;
+        gap: 70px;
         max-width: none;
         height: 100%;
     }
@@ -1508,7 +1685,7 @@ html.metro-ui body > :not(#metro) {
         flex: none;
         margin-bottom: 10px;
         font-size: 20px;
-        font-weight: 300;
+        font-weight: var(--light);
         line-height: 30px;
     }
 
@@ -1553,6 +1730,34 @@ html.metro-ui body > :not(#metro) {
         display: block;
     }
 
+    /* Measured on Windows 8.1: tiles are shaded from left to right, icons are not, and both
+       have a 1px edge of white at 10%. */
+    #metro .metro-tile-front,
+    #metro .metro-tile-back,
+    #metro .mu-card {
+        background: linear-gradient(90deg, var(--from), var(--to));
+    }
+
+    #metro .mu-thumb,
+    #metro .mu-hero-photo,
+    #metro .mu-splash-logo {
+        background: var(--from);
+    }
+
+    #metro .metro-tile-front::after,
+    #metro .metro-tile-back::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    #metro .mu-card,
+    #metro .mu-thumb,
+    #metro .mu-hero-photo {
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+    }
+
     #metro .mu-tile.w-small {
         grid-area: auto;
     }
@@ -1568,7 +1773,16 @@ html.metro-ui body > :not(#metro) {
 
     /* Undo the phone's own size mix */
     #metro .mu-tile.metro-tile .mu-tile-name {
-        display: block;
+        right: 14px;
+        bottom: 7px;
+        left: 18px;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 16px;
+        white-space: normal;
     }
 
     /* Photos sit in boxes of fixed size: Firefox does not move one whose size only
@@ -1599,11 +1813,11 @@ html.metro-ui body > :not(#metro) {
     }
 
     /* Keeps the name readable over the zoomed photo */
-    #metro .mu-tile.zoom .metro-tile-front .mu-tile-name {
+    #metro .mu-tile.metro-tile.zoom .metro-tile-front .mu-tile-name {
         right: 0;
         bottom: 0;
         left: 0;
-        padding: 6px 9px 7px;
+        padding: 6px 14px 7px 18px;
         background: inherit;
     }
 
@@ -1611,24 +1825,28 @@ html.metro-ui body > :not(#metro) {
     #metro .w-large .mu-tile-title {
         position: absolute;
         bottom: 12px;
-        left: 14px;
+        left: 18px;
         display: block;
-        font-size: 24px;
-        font-weight: 300;
-        line-height: 28px;
+        font-size: 26.67px;
+        font-weight: var(--light);
+        line-height: 32px;
         text-align: left;
     }
 
     #metro .mu-tile-title small {
         display: block;
-        margin-top: 4px;
-        font-size: 14px;
+        margin-top: 2px;
+        font-size: 15px;
         font-weight: 400;
-        line-height: 18px;
+        line-height: 20px;
     }
 
     #metro .w-wide .mu-tile-title {
         width: 52%;
+    }
+
+    #metro .mu-app.w-wide .mu-tile-title {
+        width: 62%;
     }
 
     #metro .mu-tile.w-wide img {
@@ -1661,13 +1879,39 @@ html.metro-ui body > :not(#metro) {
 
     #metro .w-wide .metro-tile-back,
     #metro .w-large .metro-tile-back {
-        padding: 12px 14px;
+        padding: 6px 18px;
+    }
+
+    #metro .w-medium .metro-tile-back {
+        padding: 10px 14px 10px 18px;
+    }
+
+    #metro .w-medium .mu-tile-count {
+        font-size: 26.67px;
+        line-height: 32px;
+    }
+
+    #metro .mu-tile-systems {
+        font-size: 15px;
+        line-height: 20px;
     }
 
     #metro .w-wide .mu-tile-count,
     #metro .w-large .mu-tile-count {
-        font-size: 46px;
-        line-height: 54px;
+        font-size: 26.67px;
+        line-height: 72px;
+    }
+
+    /* The large number of the Windows 8 calendar and weather tiles */
+    #metro .w-wide .mu-tile-count b,
+    #metro .w-large .mu-tile-count b {
+        font-size: 84px;
+        line-height: 72px;
+    }
+
+    #metro .w-wide .mu-tile-systems {
+        -webkit-line-clamp: 1;
+        margin-top: 0;
     }
 
     #metro .w-large .mu-tile-list {
@@ -1678,7 +1922,7 @@ html.metro-ui body > :not(#metro) {
     #metro .mu-tile-list span {
         display: block;
         overflow: hidden;
-        font-size: 14px;
+        font-size: 15px;
         line-height: 24px;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -1692,7 +1936,7 @@ html.metro-ui body > :not(#metro) {
         position: absolute;
         top: 50%;
         left: 50%;
-        font-size: 56px;
+        font-size: 64px;
         transform: translate(-50%, -60%);
     }
 
@@ -1715,21 +1959,41 @@ html.metro-ui body > :not(#metro) {
 
     #metro .mu-hero-photo {
         width: 320px;
-        height: 320px;
+        height: min(320px, 100vh - 260px); /* never taller than its column */
         margin-bottom: 18px;
     }
 
     #metro .mu-hero-photo img {
         max-width: 240px;
-        height: 250px;
+        height: 78%;
     }
 
-    #metro .mu-button:hover {
-        background: var(--fg);
-        color: var(--bg);
+    /* A faint tint under the mouse, inverted while pressed (colors-intrinsic.less) */
+    #metro .mu-button::after,
+    #metro .mu-download .mu-round::after {
+        content: none;
     }
 
-    #metro .mu-round:hover {
+    #metro .mu-button {
+        padding: 8px 14px;
+        font-size: 15px;
+        line-height: 20px;
+    }
+
+    #metro .mu-download .mu-round {
+        width: 40px;
+        height: 40px;
+    }
+
+    @media (hover: hover) {
+        #metro .mu-button:hover,
+        #metro .mu-round:hover {
+            background: var(--chrome);
+        }
+    }
+
+    #metro .mu-button:active {
+        border-color: var(--fg);
         background: var(--fg);
         color: var(--bg);
     }
@@ -1744,11 +2008,16 @@ html.metro-ui body > :not(#metro) {
         right: 0;
     }
 
+    /* The zoomed-out phone list: it takes the list's place on the Start background */
     #metro .mu-jump {
+        --fg: #fff;
+        --dim: rgba(255, 255, 255, 0.4);
+        --disabled: rgba(255, 255, 255, 0.13);
+        top: 129px;
         grid-template-columns: repeat(auto-fill, 110px);
-        align-content: center;
-        justify-content: center;
-        padding: 40px 15%;
+        gap: 10px;
+        padding: 9px var(--margin) 40px;
+        background: none;
     }
 
     /* App bar: hidden until a right-click or a swipe from the bottom edge. 40px rings
@@ -1822,9 +2091,11 @@ html.metro-ui body > :not(#metro) {
         border-color: #fff;
     }
 
-    #metro .mu-bar button:hover .mu-round {
-        background: rgba(255, 255, 255, 0.13);
-        color: #fff;
+    @media (hover: hover) {
+        #metro .mu-bar button:hover .mu-round {
+            background: rgba(255, 255, 255, 0.13);
+            color: #fff;
+        }
     }
 
     #metro .mu-bar button:active .mu-round {
@@ -1877,9 +2148,11 @@ html.metro-ui body > :not(#metro) {
         color: var(--accent);
     }
 
-    #metro .mu-charms button:hover {
-        background: #333;
-        color: #fff;
+    @media (hover: hover) {
+        #metro .mu-charms button:hover {
+            background: #333;
+            color: #fff;
+        }
     }
 
     #metro .mu-clock {
@@ -1904,13 +2177,13 @@ html.metro-ui body > :not(#metro) {
 
     #metro .mu-clock b {
         font-size: 100px;
-        font-weight: 300;
+        font-weight: var(--light);
         line-height: 100px;
     }
 
     #metro .mu-clock span {
         font-size: 30px;
-        font-weight: 300;
+        font-weight: var(--light);
         line-height: 38px;
     }
 
@@ -1942,13 +2215,16 @@ html.metro-ui body > :not(#metro) {
     }
 
     #metro .mu-settings header {
-        background: var(--start);
-        color: #fff;
+        --fg: #fff;
+        --bg: var(--start);
+        --chrome: rgba(255, 255, 255, 0.13);
+        background: var(--bg);
+        color: var(--fg);
     }
 
     #metro .mu-pane h2 {
         font-size: 26.67px;
-        font-weight: 300;
+        font-weight: var(--light);
         line-height: 33px;
     }
 
@@ -1973,8 +2249,10 @@ html.metro-ui body > :not(#metro) {
         padding: 10px 40px;
     }
 
-    #metro .mu-settings > div button:hover {
-        background: var(--chrome);
+    @media (hover: hover) {
+        #metro .mu-settings > div button:hover {
+            background: var(--chrome);
+        }
     }
 
     #metro .mu-search-pane .mu-search {
@@ -1998,6 +2276,17 @@ html.metro-ui body > :not(#metro) {
         display: flex;
         align-items: center;
         justify-content: center;
+    }
+
+    @media (hover: hover) {
+        #metro .mu-search-pane .mu-clear:hover {
+            background: #dedede;
+        }
+    }
+
+    #metro .mu-search-pane .mu-clear:active {
+        background: #000;
+        color: #fff;
     }
 
     #metro .mu-search-pane .mu-clear .mu-icon {
@@ -2025,8 +2314,54 @@ html.metro-ui body > :not(#metro) {
     #metro .mu-toast {
         right: 0;
         left: auto;
-        width: 380px;
-        margin-top: 24px;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 0 20px;
+        align-content: center;
+        width: 390px;
+        min-height: 90px;
+        margin-top: 20px;
+        padding: 14px 20px;
+    }
+
+    #metro .mu-toast .mu-icon {
+        grid-row: span 2;
+        align-self: center;
+        font-size: 30px;
+    }
+
+    /* Windows 8 writes labels as sentences; Windows Phone keeps them lowercase. */
+    #metro .mu-app .mu-tile-name::first-letter,
+    #metro .mu-corner span::first-letter,
+    #metro .mu-bar .mu-bar-label::first-letter,
+    #metro .mu-bar-selection .mu-bar-label::first-letter,
+    #metro .mu-button::first-letter,
+    #metro .mu-empty::first-letter,
+    #metro .mu-hub-section dt::first-letter {
+        text-transform: uppercase;
+    }
+
+    #metro .mu-letter span,
+    #metro .mu-jump button {
+        text-transform: uppercase;
+    }
+
+    #metro .words .mu-letter span,
+    #metro .mu-jump.words button {
+        text-transform: none;
+    }
+
+    #metro .mu-jump.words {
+        grid-template-columns: repeat(auto-fill, 200px);
+    }
+
+    #metro .mu-jump.words button {
+        aspect-ratio: auto;
+        height: 60px;
+        padding: 0 0 8px 12px;
+        font-size: 20px;
+        line-height: 26px;
+        text-align: left;
     }
 }
 

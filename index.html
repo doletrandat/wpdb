@@ -15,7 +15,11 @@
         (function () {
             var choice = new URLSearchParams(location.search).get('ui');
             try { choice = choice || localStorage.getItem('interface'); } catch (e) { }
-            if (choice !== 'standard' && window.CSS && CSS.supports('aspect-ratio', '1')) document.documentElement.classList.add('metro-ui');
+            if (choice !== 'standard' && window.CSS && CSS.supports('aspect-ratio', '1')) {
+                document.documentElement.classList.add('metro-ui');
+                // Show the Start colour while loading, unless another page is opening.
+                if (!/[?&]device=/.test(location.search) && !((history.state || {}).section > 1)) document.documentElement.classList.add('at-start');
+            }
         })();
     </script>
     <title>wpdb - Windows Phone Database</title>
@@ -36,8 +40,12 @@
     <meta property="twitter:description"
         content="Download firmware, tools, and guides for legacy Windows Phone devices (HTC, Samsung, HP).">
     <meta property="twitter:image" content="https://wpdb.lumiadb.com/assets/site/wpdb-og2.png">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="js/tailwind.config.js"></script>
+    <script>
+        // Each interface loads only its own base styles.
+        document.write(document.documentElement.classList.contains('metro-ui')
+            ? '<link rel="stylesheet" href="css/metro-base.css">'
+            : '<script src="https://cdn.tailwindcss.com"><\/script><script src="js/tailwind.config.js"><\/script>');
+    </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/metro.css">
     <link rel="stylesheet" href="css/metro-app.css">
